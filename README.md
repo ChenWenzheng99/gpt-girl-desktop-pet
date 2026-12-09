@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · [Download for Windows](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest)
 
-An animated Windows desktop pet with a shortcut menu and a sign that shows the time, network speed, CPU load, and memory use.
+An animated Windows desktop pet with shortcuts, a live system sign, ChatGPT Temporary Chat, alarms and countdowns, and Gmail and IHEP mail reminders.
 
 ![GPT Girl reacts to a hover, opens the shortcut menu, and lifts a live system sign](docs/media/demo.gif)
 
@@ -10,11 +10,11 @@ The demo uses sample system readings.
 
 ## Install or run
 
-1. Download `GPT-Girl-Desktop-Pet-v1.0.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
+1. Download `GPT-Girl-Desktop-Pet-v1.1.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
 2. Open `GPT-Girl-Desktop-Pet.exe` to run it directly, or double-click `Install.cmd` to install it for your Windows account and add **GPT Girl Desktop Pet** to the Start menu.
 3. Look for the pet near the bottom-right corner. Drag it anywhere on the desktop.
 
-Use Windows 11 or Windows 10 22H2 with [.NET Framework 4.8 or later](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server). To update an installed copy, exit the pet from its menu, extract the newer release, and run `Install.cmd` again. Settings are kept in `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl\Settings.xml`.
+Use Windows 11 or Windows 10 22H2 with [.NET Framework 4.8 or later](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server). To update an installed copy, exit the pet from its menu, extract the newer release, and run `Install.cmd` again. Settings and reminders are stored in `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl`.
 
 ## Controls
 
@@ -37,6 +37,35 @@ The sign reads local Windows counters. Network rates are sampled from active ada
 
 [Sign settings screenshot](docs/media/sign-settings-en.png) · [Example live sign](docs/media/sign-en.png)
 
+## ChatGPT on the sign
+
+Single-click the pet and choose **Temporary Chat** to raise an interactive ChatGPT window. For first-time setup, choose **Sign in to ChatGPT** and sign in on the official page, then reopen **Temporary Chat**. The sign uses Chrome or Microsoft Edge and keeps its browser profile on your PC.
+
+| Menu item | How to use it |
+| --- | --- |
+| **Ask GPT with a screenshot** (`Ctrl+Alt+S`) | Drag to select part of the desktop and confirm the preview. |
+| **Ask GPT with copied text** (`Ctrl+Alt+G`) | Copy text first, then choose **Ask**, **Translate**, **Explain**, or **Polish** and review the prompt. |
+
+After confirming either preview, press `Ctrl+V` in the Temporary Chat message box and send when ready. The pet reads the text clipboard only when you invoke the text action.
+
+## Alarms, tasks, and countdowns
+
+Open **Alarms and tasks** from the pet menu. Add an alarm or a task and choose a date, time, and repeat schedule. Alarms and tasks can run once, daily, on weekdays, or weekly. A task can include a meeting link that you can open directly from the reminder sign.
+
+Add a countdown by entering its duration. You can repeat it, pause or resume it, add five minutes, or raise a sign showing the remaining time. When an alert is due, the pet plays a sound and lifts an alarm clock and a sign with the alert text and time. If a chat is open, a brief notification appears first.
+
+[Example reminder sign](docs/media/reminder-zh.png)
+
+## Mail reminders
+
+1. Install [Thunderbird](https://www.thunderbird.net/en-US/desktop/) and add your accounts. For Gmail use Google sign-in with OAuth2. For IHEP use IMAP with SSL/TLS, following your institute’s account settings. [Gmail setup](https://support.google.com/mail/answer/7126229) · [IHEP mail settings](https://ihep.cas.cn/jg/yjbm/jszx/yhfw/lfry/202105/t20210520_6035395.html)
+2. Open the `Mail` folder in the extracted ZIP or under the installed pet folder and run `Enable-MailReminders.cmd`. In Thunderbird, go to **Add-ons and Themes → gear menu → Install Add-on From File** and select `GPT-Girl-Mail-Reminders.xpi`. [Thunderbird add-on installation](https://support.mozilla.org/en-US/kb/installing-addon-thunderbird)
+3. Keep both apps running. For faster delivery, enable immediate server notifications in Thunderbird’s IMAP server settings if the server supports them. [Thunderbird server settings](https://support.mozilla.org/en-US/kb/configuration-options-accounts)
+
+The pet lifts an envelope for new unread inbox mail from Gmail and IHEP. Click the envelope, then **Open message** to open that email in Thunderbird. The add-on passes message IDs and account labels to the pet over a local connection. Thunderbird handles message content and login.
+
+[Envelope animation pose](docs/media/mail-zh.png) · [Mail reminder menu](docs/media/mail-menu-zh.png)
+
 ## Build from source
 
 Run this from the repository root in Windows PowerShell 5.1. The build uses the Windows .NET Framework C# compiler and the included animation assets.
@@ -45,7 +74,7 @@ Run this from the repository root in Windows PowerShell 5.1. The build uses the 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1
 ```
 
-The output is `GPT-Girl-Desktop-Pet.exe`. The source PNGs are included under `art/`. The Python `Prepare*.py` scripts are for regenerating derived artwork and are optional for building or using the app.
+The build creates `GPT-Girl-Desktop-Pet.exe` and `mail/GPT-Girl-Mail-Reminders.xpi`. The source PNGs are included under `art/`. The Python `Prepare*.py` scripts are for regenerating derived artwork and are optional for building or using the app.
 
 ## Credits
 

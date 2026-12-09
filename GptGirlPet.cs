@@ -22,8 +22,10 @@ using System.Windows.Threading;
 internal static class GptGirlPet
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] arguments)
     {
+        if (PetMailConnection.IsNativeHostLaunch(arguments))
+            return PetMailConnection.RunNativeHost();
         bool firstInstance;
         using (var instance = new Mutex(true, @"Local\WindowsChatGptDragonGirl", out firstInstance))
         {
@@ -204,13 +206,18 @@ internal sealed partial class PetWindow : Window
 
         var menuItems = new StackPanel();
         firstMenuButton = AddMenuItem(menuItems, menuStyle, "打开 ChatGPT", _ => OpenWebsite("https://chatgpt.com/"));
-        AddMenuItem(menuItems, menuStyle, "临时聊天", _ => OpenWebsite("https://chatgpt.com/?temporary-chat=true"));
+        AddMenuItem(menuItems, menuStyle, "临时聊天", _ => ShowTemporaryChat());
+        AddMenuItem(menuItems, menuStyle, "截图问 GPT", _ => StartQuickPrompt(false)).ToolTip = "Ctrl+Alt+S";
+        AddMenuItem(menuItems, menuStyle, "文字问 GPT", _ => StartQuickPrompt(true)).ToolTip = "Ctrl+Alt+G";
+        AddMenuItem(menuItems, menuStyle, "登录 ChatGPT", _ => ShowChatLogin());
         AddMenuItem(menuItems, menuStyle, "图像创作", _ => OpenWebsite("https://chatgpt.com/images/"));
         menuItems.Children.Add(customMenu);
         PopulateCustomMenu(menuStyle);
 
         var controls = new StackPanel();
         controls.Children.Add(MenuDivider());
+        AddMenuItem(controls, menuStyle, "闹钟与待办", _ => OpenReminderPage());
+        AddMenuItem(controls, menuStyle, "邮件提醒", _ => ShowMailbox());
         AddMenuItem(controls, menuStyle, "桌宠设置", _ => OpenSettings(menuStyle));
         hoverMenuButton = AddMenuItem(controls, menuStyle, "暂停悬停动画", button =>
         {
@@ -257,6 +264,10 @@ internal sealed partial class PetWindow : Window
         motionTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
         motionTimer.Tick += (_, __) => TickMotion();
         InitializeBoard();
+        InitializeChatBoard();
+        InitializeMail(menuStyle);
+        InitializeReminders(menuStyle);
+        InitializeQuickPrompts();
         petButton.MouseEnter += (_, e) => TrackHover(PartAt(e.GetPosition(spriteViewport)));
         petButton.MouseLeave += (_, __) => TrackHover(Motion.Still);
         petButton.PreviewMouseLeftButtonDown += OnPointerDown;
@@ -267,7 +278,7 @@ internal sealed partial class PetWindow : Window
             if (!pressed)
                 return;
             pressed = dragging = false;
-            if (!BoardVisible) StandStill();
+            if (!BoardVisible && !MailPoseActive) StandStill();
         };
         petButton.Click += (_, __) => OnPetClick();
         PreviewKeyDown += CloseOnEscape;
@@ -286,6 +297,11 @@ internal sealed partial class PetWindow : Window
 
     private void OnPetClick()
     {
+        if (isReminderBoard)
+        {
+            DismissReminderBoard();
+            return;
+        }
         if (BoardVisible)
         {
             showMenuAfterBoard = true;
@@ -297,6 +313,16 @@ internal sealed partial class PetWindow : Window
             menu.IsOpen = false;
             return;
         }
+        if (MailPoseActive)
+        {
+            ShowMailbox();
+            return;
+        }
+        ShowPetMenu();
+    }
+
+    private void ShowPetMenu()
+    {
         double currentExpression = menuExpression;
         ClearHover();
         expressionFrom = currentExpression;
@@ -431,6 +457,8 @@ internal sealed partial class PetWindow : Window
     {
         UiText.Language = settings.Language;
         Title = UiText.T("GPT 娘桌宠");
+        AutomationProperties.SetName(mailEnvelope, UiText.T("邮件提醒"));
+        if (mailPopup.IsOpen) PopulateMailbox();
         menuHeading.Text = UiText.T("GPT 娘");
         AutomationProperties.SetName(petButton, UiText.T("GPT 娘功能菜单"));
         foreach (var item in localizedMenu)
@@ -533,7 +561,7 @@ internal sealed partial class PetWindow : Window
         if (pressed || hoverPart == part)
             return;
         hoverDelay.Stop();
-        if (!hoverEnabled || menu.IsOpen || settingsOpen || BoardVisible || singleClickTimer.IsEnabled || IsMenuMotion(motion))
+        if (!hoverEnabled || menu.IsOpen || settingsOpen || quickPromptOpen || BoardVisible || MailPoseActive || singleClickTimer.IsEnabled || IsMenuMotion(motion))
         {
             hoverPart = Motion.Still;
             return;
@@ -564,8 +592,8 @@ internal sealed partial class PetWindow : Window
 
     private void StartHoveredMotion()
     {
-        if (petButton.IsMouseOver && hoverEnabled && !pressed && !menu.IsOpen && !settingsOpen &&
-            !BoardVisible && !singleClickTimer.IsEnabled && motion == Motion.Still && hoverPart != Motion.Still)
+        if (petButton.IsMouseOver && hoverEnabled && !pressed && !menu.IsOpen && !settingsOpen && !quickPromptOpen &&
+            !BoardVisible && !MailPoseActive && !singleClickTimer.IsEnabled && motion == Motion.Still && hoverPart != Motion.Still)
             Play(hoverPart);
     }
 
@@ -594,7 +622,7 @@ internal sealed partial class PetWindow : Window
         if (!GetWindowRect(new WindowInteropHelper(this).Handle, out rectangle) ||
             !GetCursorPos(out pointer) || !petButton.CaptureMouse())
             return;
-        if (!BoardVisible && !IsMenuMotion(motion))
+        if (!BoardVisible && !MailPoseActive && !IsMenuMotion(motion))
         {
             ClearHover();
             StandStill();
@@ -622,6 +650,9 @@ internal sealed partial class PetWindow : Window
                 Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance)
                 return;
             dragging = true;
+            mailPopup.IsOpen = false;
+            ClearMailPose(false);
+            StartMailTimer();
             singleClickTimer.Stop();
             menu.IsOpen = false;
             if (BoardVisible)
@@ -670,7 +701,7 @@ internal sealed partial class PetWindow : Window
         petButton.ReleaseMouseCapture();
         if (click)
             QueuePointerClick();
-        else if (!BoardVisible)
+        else if (!BoardVisible && !MailPoseActive)
             StandStill();
         e.Handled = true;
     }

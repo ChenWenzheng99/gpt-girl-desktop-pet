@@ -105,6 +105,8 @@ internal sealed class SettingsStore
         this.path = path;
     }
 
+    internal string ProfileDirectory { get { return Path.GetDirectoryName(path); } }
+
     internal static SettingsStore ForCurrentUser()
     {
         string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -181,6 +183,29 @@ internal sealed class SettingsStore
 internal static class DesktopLauncher
 {
     private const string CodexId = "OpenAI.Codex_2p2nqsd0c76g0!App";
+
+    internal static string ChatBrowserExecutable()
+    {
+        return FindBrowser("chrome.exe", @"Google\Chrome\Application\chrome.exe") ??
+            FindBrowser("msedge.exe", @"Microsoft\Edge\Application\msedge.exe");
+    }
+
+    private static string FindBrowser(string executable, string relativePath)
+    {
+        string browser = RegisteredProgram(executable);
+        if (browser == null)
+        {
+            var roots = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            };
+            browser = roots.Where(root => !string.IsNullOrEmpty(root))
+                .Select(root => Path.Combine(root, relativePath)).FirstOrDefault(File.Exists);
+        }
+        return browser;
+    }
 
     internal static List<PetShortcut> InstalledApps()
     {

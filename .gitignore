@@ -4,3 +4,9 @@
 *.tmp
 __pycache__/
 Settings.xml
+
+Reminders.xml
+Reminders.xml.new
+ChatBrowser*/
+mail/*.xpi
+mail/com.gptgirl.mail.json

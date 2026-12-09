@@ -2,7 +2,7 @@
 
 [English](README.md) · [下载 Windows 版](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest)
 
-一个带快捷菜单和实时举牌的 Windows 桌宠。白发龙娘可以跟随鼠标做动作，也可以举牌显示时间、网速、CPU 和内存信息。
+一个带快捷菜单和实时举牌的 Windows 桌宠。白发龙娘会对鼠标做动作，也能举牌问 ChatGPT、显示系统状态，或提醒你收信、开会和处理待办。
 
 ![桌宠从悬停动作切换到快捷菜单，再举起实时数据牌](docs/media/demo.gif)
 
@@ -10,11 +10,11 @@
 
 ## 安装与启动
 
-1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.0.0-win.zip`，并解压整个压缩包。
+1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.1.0-win.zip`，并解压整个压缩包。
 2. 双击 `GPT-Girl-Desktop-Pet.exe` 可直接运行。双击 `Install.cmd` 可安装到当前 Windows 用户目录，并创建 **GPT Girl Desktop Pet** 开始菜单入口。
 3. 桌宠出现后，可以拖到你想放的位置。
 
-需要 Windows 11 或 Windows 10 22H2，以及 [.NET Framework 4.8 或更高版本](https://learn.microsoft.com/zh-cn/dotnet/framework/install/on-windows-and-server)。升级时先从菜单退出桌宠，再解压新版并运行 `Install.cmd`。已有设置保存在 `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl\Settings.xml`。
+需要 Windows 11 或 Windows 10 22H2，以及 [.NET Framework 4.8 或更高版本](https://learn.microsoft.com/zh-cn/dotnet/framework/install/on-windows-and-server)。升级时先从菜单退出桌宠，再解压新版并运行 `Install.cmd`。设置和提醒保存在 `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl`。
 
 ## 鼠标操作
 
@@ -37,6 +37,35 @@
 
 [举牌设置示例](docs/media/sign-settings-zh.png) · [举牌画面示例](docs/media/sign-zh.png)
 
+## 牌内 ChatGPT 问答
+
+单击桌宠，选**临时聊天**，GPT 娘会举起可直接输入和阅读回答的官方 ChatGPT 窗口。首次使用时，先选**登录 ChatGPT**，在牌内按官网提示登录，再打开**临时聊天**。问答牌使用 Chrome 或 Microsoft Edge，浏览器配置保存在本机。
+
+| 入口 | 用法 |
+| --- | --- |
+| **截图问 GPT**（`Ctrl+Alt+S`） | 拖动框选桌面区域，预览后确认。 |
+| **文字问 GPT**（`Ctrl+Alt+G`） | 先复制文字，再选**提问**、**翻译**、**解释**或**润色**，检查预览后确认。 |
+
+确认后，在临时聊天牌的输入框按 `Ctrl+V`，再按需要编辑和发送。只有在你调用文字问答时，桌宠才读取剪贴板文字。
+
+## 闹钟、待办和倒计时
+
+单击桌宠进入**闹钟与待办**。添加闹钟或待办时可选择日期、时间，以及单次、每天、工作日或每周提醒。待办可填写会议链接，到点后可直接在提醒牌上打开。
+
+倒计时可设时长、循环、暂停、继续或延长五分钟，也可以举牌查看剩余时间。到点时 GPT 娘会响铃，举起闹钟和看板，显示事项及时间。正在牌内问答时会先弹出提示。
+
+[提醒举牌示例](docs/media/reminder-zh.png)
+
+## 邮件提醒
+
+1. 在 [Thunderbird](https://www.thunderbird.net/zh-CN/desktop/) 添加账号。Gmail 通过 Google 登录授权。高能所邮箱选 IMAP 和 SSL/TLS，收件服务器用 `mail.ihep.ac.cn`，端口 `993`，认证方式以账号开通的配置为准。[Gmail 设置](https://support.google.com/mail/answer/7126229?hl=zh-Hans) · [高能所邮箱配置](https://ihep.cas.cn/jg/yjbm/jszx/yhfw/lfry/202105/t20210520_6035395.html)
+2. 在解压包或安装目录的 `Mail` 文件夹里运行 `Enable-MailReminders.cmd`。在 Thunderbird 打开**附加组件和主题 → 齿轮 → 从文件安装附加组件**，选择同一文件夹中的 `GPT-Girl-Mail-Reminders.xpi`。[Thunderbird 扩展安装说明](https://support.mozilla.org/en-US/kb/installing-addon-thunderbird)
+3. 保持两款程序运行。服务器支持 IMAP 即时通知时，可以在 Thunderbird 的账户服务器设置中打开这一选项。[Thunderbird 服务器设置](https://support.mozilla.org/en-US/kb/configuration-options-accounts)
+
+Gmail 或高能所收件箱出现新未读邮件时，桌宠会单手举信。点信封再选择**打开邮件**，会在 Thunderbird 打开对应邮件。扩展在本机传递邮件编号和邮箱来源，邮件正文和登录由 Thunderbird 处理。
+
+[举信示例](docs/media/mail-zh.png) · [邮件链接菜单](docs/media/mail-menu-zh.png)
+
 ## 从源码构建
 
 在 Windows PowerShell 5.1 中进入仓库根目录，运行下面的命令。
@@ -45,7 +74,7 @@
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1
 ```
 
-生成的文件为 `GPT-Girl-Desktop-Pet.exe`。`art/` 中的图像资源已包含在仓库里。只有重新生成派生图像时才需要使用 `Prepare*.py` 脚本。
+构建会生成 `GPT-Girl-Desktop-Pet.exe` 和 `mail/GPT-Girl-Mail-Reminders.xpi`。`art/` 中的图像资源已包含在仓库里。只有重新生成派生图像时才需要使用 `Prepare*.py` 脚本。
 
 ## 素材来源
 

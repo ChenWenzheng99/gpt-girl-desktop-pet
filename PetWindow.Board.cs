@@ -26,6 +26,7 @@ internal sealed partial class PetWindow
     private NativeRectangle? savedBoardWindow;
     private double boardScreenOffset, boardProgress, boardStart;
     private bool showMenuAfterBoard;
+    private bool isChatBoard, isReminderBoard;
 
     private bool BoardVisible { get { return boardPhase != BoardPhase.Hidden; } }
 
@@ -85,9 +86,17 @@ internal sealed partial class PetWindow
 
     private void ShowBoard()
     {
-        if (settingsOpen)
+        RaiseBoard(false);
+    }
+
+    private void RaiseBoard(bool chat, bool reminder = false)
+    {
+        if (settingsOpen || (BoardVisible && (isChatBoard != chat || isReminderBoard != reminder)))
             return;
         showMenuAfterBoard = false;
+        mailPopup.IsOpen = false;
+        if (MailPoseActive) ClearMailPose(false);
+        StartMailTimer();
         if (boardPhase == BoardPhase.Holding)
         {
             boardClock.Restart();
@@ -101,13 +110,24 @@ internal sealed partial class PetWindow
             menu.IsOpen = false;
             ClearHover();
             StandStill();
-            board.Apply(settings.Board);
-            boardSampler = new BoardSampler();
-            RefreshBoardReadings();
-            board.Visibility = Visibility.Visible;
-            board.Opacity = 0;
-            ReserveBoardSpace();
-            boardReadingsTimer.Start();
+            isChatBoard = chat;
+            isReminderBoard = reminder;
+            if (reminder)
+            {
+                reminderCard.Visibility = Visibility.Visible;
+                reminderCard.Opacity = 0;
+                ReserveBoardSpace(reminderCard);
+            }
+            else if (!chat)
+            {
+                board.Apply(settings.Board);
+                boardSampler = new BoardSampler();
+                RefreshBoardReadings();
+                board.Visibility = Visibility.Visible;
+                board.Opacity = 0;
+                ReserveBoardSpace(board);
+                boardReadingsTimer.Start();
+            }
         }
         boardStart = boardProgress;
         boardPhase = BoardPhase.Raising;
@@ -120,9 +140,12 @@ internal sealed partial class PetWindow
     {
         if (!BoardVisible || boardPhase == BoardPhase.Lowering)
             return;
+        if (isChatBoard) CloseChatBrowser();
+        if (isReminderBoard) reminderCard.IsHitTestVisible = false;
         boardStart = boardProgress;
         boardPhase = BoardPhase.Lowering;
         boardClock.Restart();
+        boardMotionTimer.Start();
     }
 
     private void TickBoard()
@@ -137,11 +160,15 @@ internal sealed partial class PetWindow
                 {
                     boardPhase = BoardPhase.Holding;
                     boardClock.Restart();
-                    RefreshBoardReadings();
+                    if (isChatBoard) LaunchChatBrowser();
+                    else if (isReminderBoard) RingReminderClock();
+                    else RefreshBoardReadings();
                 }
                 break;
             case BoardPhase.Holding:
-                if (elapsed >= settings.Board.Seconds)
+                if (isChatBoard || isReminderBoard)
+                    boardMotionTimer.Stop();
+                else if (elapsed >= settings.Board.Seconds)
                     LowerBoard();
                 break;
             case BoardPhase.Lowering:
@@ -150,7 +177,12 @@ internal sealed partial class PetWindow
                 {
                     bool showMenu = showMenuAfterBoard;
                     HideBoard();
-                    if (showMenu) OnPetClick();
+                    if (quickAfterBoard)
+                    {
+                        quickAfterBoard = false;
+                        ShowTemporaryChat();
+                    }
+                    else if (showMenu) OnPetClick();
                 }
                 else
                 {
@@ -164,10 +196,22 @@ internal sealed partial class PetWindow
     {
         boardProgress = progress;
         DrawSequence(boardFrames, progress * (boardFrames.Length - 1));
+        if (isChatBoard)
+        {
+            DrawChatBoard(progress);
+            return;
+        }
         boardScreenShift.Y = -boardScreenOffset * (1 - progress);
         boardScale.ScaleX = boardScale.ScaleY = 0.90 + 0.10 * progress;
-        board.Opacity = Ease((progress - 0.16) / 0.34);
-        board.Margin = new Thickness(0, 0, 0, 60 + (RaisedGrip - 60) * Math.Pow(progress, 1.12));
+        FrameworkElement card = isReminderBoard ? (FrameworkElement)reminderCard : board;
+        card.Opacity = Ease((progress - 0.16) / 0.34);
+        double grip = 60 + (RaisedGrip - 60) * Math.Pow(progress, 1.12);
+        card.Margin = new Thickness(0, 0, 0, grip);
+        if (isReminderBoard)
+        {
+            card.IsHitTestVisible = progress >= 0.90 && boardPhase != BoardPhase.Lowering;
+            DrawReminderClock(grip, card.Opacity);
+        }
     }
 
     private void RefreshBoardReadings()
@@ -176,12 +220,12 @@ internal sealed partial class PetWindow
             board.Update(DateTime.Now, boardSampler.Capture(settings.Board));
     }
 
-    private void ReserveBoardSpace()
+    private void ReserveBoardSpace(FrameworkElement card)
     {
-        board.LayoutTransform = Transform.Identity;
-        board.Margin = new Thickness(0);
-        board.Measure(new Size(PetBoardView.CardWidth, double.PositiveInfinity));
-        double normalizedHeight = board.DesiredSize.Height;
+        card.LayoutTransform = Transform.Identity;
+        card.Margin = new Thickness(0);
+        card.Measure(new Size(PetBoardView.CardWidth, double.PositiveInfinity));
+        double normalizedHeight = card.DesiredSize.Height;
         double size = displayedSize / 100.0;
         var handle = new WindowInteropHelper(this).Handle;
         var source = HwndSource.FromHwnd(handle);
@@ -198,7 +242,7 @@ internal sealed partial class PetWindow
             double layoutScale = Math.Max(0.32, Math.Min(1, available / normalizedHeight));
             if (layoutScale < 1)
             {
-                board.LayoutTransform = new ScaleTransform(layoutScale, layoutScale);
+                card.LayoutTransform = new ScaleTransform(layoutScale, layoutScale);
                 normalizedHeight *= layoutScale;
             }
         }
@@ -216,6 +260,9 @@ internal sealed partial class PetWindow
     {
         if (!BoardVisible)
             return;
+        if (isChatBoard) ReleaseChatBoard();
+        if (isReminderBoard) ResetReminderBoard();
+        isChatBoard = isReminderBoard = false;
         boardPhase = BoardPhase.Hidden;
         boardMotionTimer.Stop();
         boardReadingsTimer.Stop();
