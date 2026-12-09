@@ -1,0 +1,6 @@
+*.exe
+*.pdb
+*.zip
+*.tmp
+__pycache__/
+Settings.xml
