@@ -20,20 +20,14 @@ def menu_face(standing):
     return pixels
 
 
-def build():
-    standing = load_pose("standing")
-    silly = menu_face(standing)
+def render_expression(standing, edited, name, boundary):
     left, top, right, bottom = FACE_BOX
     area = np.s_[top:bottom, left:right]
-    base_face, end_face = standing[area], silly[area]
+    base_face, end_face = standing[area], edited[area]
     forward = optical_flow(base_face, end_face)
     backward = optical_flow(end_face, base_face)
     grid = np.indices(base_face.shape[:2], dtype=np.float32)
 
-    # Only the eyes, eyebrows, cheeks and mouth are replaced. The jawline and
-    # the rest of the character use the exact neutral sprite throughout.
-    boundary = [(99, 208), (110, 169), (139, 145), (226, 143), (254, 155),
-                (267, 185), (263, 224), (247, 254), (213, 263), (160, 260), (123, 245)]
     mask = Image.new("L", (right - left, bottom - top))
     ImageDraw.Draw(mask).polygon([(x - left, y - top) for x, y in boundary], fill=255)
     weight = gaussian_filter(np.asarray(mask, dtype=np.float32) / 255, sigma=3.3)[:, :, None]
@@ -47,7 +41,15 @@ def build():
             expression = first + (second - first) * time
         result = standing.copy()
         result[area] = base_face + weight * (expression - base_face)
-        save_pose(f"silly-{i}", result)
+        save_pose(f"{name}-{i}", result)
+
+
+def build():
+    standing = load_pose("standing")
+    # Only the eyes, eyebrows, cheeks and mouth are replaced.
+    boundary = [(99, 208), (110, 169), (139, 145), (226, 143), (254, 155),
+                (267, 185), (263, 224), (247, 254), (213, 263), (160, 260), (123, 245)]
+    render_expression(standing, menu_face(standing), "silly", boundary)
 
 
 if __name__ == "__main__":

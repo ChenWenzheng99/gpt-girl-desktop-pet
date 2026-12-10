@@ -12,6 +12,12 @@ using System.Windows.Threading;
 
 internal sealed partial class PetWindow
 {
+    private const int MailWaveCount = 3;
+    private const double MailWavePeriod = 0.70;
+    private const double MailWaveDuration = MailWaveCount * MailWavePeriod;
+    private const int MailHandWidth = 82;
+    private const int MailHandHeight = 122;
+
     private sealed class MailNotice
     {
         internal int Id;
@@ -31,9 +37,15 @@ internal sealed partial class PetWindow
     private Style mailButtonStyle;
     private StackPanel mailRows;
     private Button mailEnvelope;
+    private readonly RotateTransform mailEnvelopeTilt = new RotateTransform();
     private BitmapSource[] mailFrames;
+    private WriteableBitmap mailWaveFrame;
+    private byte[] mailHandPixels;
+    private byte[] mailMovedPixels;
     private DispatcherTimer mailTimer;
     private double mailProgress;
+    private double mailWaveElapsed = MailWaveDuration;
+    private bool mailWaveRequested;
     private long mailLastFrame;
     private string mailSession;
     private bool mailConnected;
@@ -70,14 +82,20 @@ internal sealed partial class PetWindow
             mailPopup.IsOpen = false;
             e.Handled = true;
         };
-        var envelope = new DrawingImage(new GeometryDrawing(Brush("#FFF4D7"),
-            new Pen(Brush("#654778"), 1.45),
-            Geometry.Parse("M 1,4 L 25,4 Q 27,4 27,6 L 27,19 Q 27,21 25,21 L 3,21 Q 1,21 1,19 Z M 2,5 L 14,14 L 26,5 M 2,20 L 10,12 M 26,20 L 18,12")));
+        var outline = new Pen(Brush("#654778"), 1.35);
+        var envelopeArt = new DrawingGroup();
+        envelopeArt.Children.Add(new GeometryDrawing(Brush("#FFF4D7"), outline,
+            new RectangleGeometry(new Rect(1, 4, 26, 17), 2, 2)));
+        envelopeArt.Children.Add(new GeometryDrawing(null, outline,
+            Geometry.Parse("M 2,5 L 14,14 L 26,5 M 2,20 L 11,12 M 26,20 L 17,12")));
+        envelopeArt.Freeze();
+        var envelope = new DrawingImage(envelopeArt);
         mailEnvelope = new Button
         {
-            Content = new Image { Source = envelope, Width = 27, Height = 20 },
-            Width = 29, Height = 23, HorizontalAlignment = HorizontalAlignment.Left,
+            Content = new Image { Source = envelope, Width = 32, Height = 24 },
+            Width = 34, Height = 27, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top, Template = petButton.Template,
+            RenderTransform = mailEnvelopeTilt, RenderTransformOrigin = new Point(0.5, 0.90),
             Visibility = Visibility.Collapsed, Cursor = Cursors.Hand
         };
         AutomationProperties.SetName(mailEnvelope, UiText.T("邮件提醒"));
@@ -113,6 +131,7 @@ internal sealed partial class PetWindow
             if (mailSession != packet.session)
             {
                 mailNotices.Clear();
+                mailWaveRequested = false;
                 requestedMail = 0;
                 mailStatus = null;
                 mailSession = packet.session;
@@ -128,6 +147,8 @@ internal sealed partial class PetWindow
                     mailNotices.Insert(0, new MailNotice { Id = packet.id, Source = packet.source, Arrived = DateTime.Now });
                     if (mailNotices.Count > 32) mailNotices.RemoveAt(mailNotices.Count - 1);
                     mailStatus = null;
+                    mailWaveRequested = true;
+                    NotifyInTray(TrayNotice.Mail, UiText.T("新邮件") + " · " + packet.source, UiText.T("你收到了一封新邮件。"));
                 }
                 mailConnection.Send(new MailPacket { type = "seen", session = mailSession, id = packet.id });
             }
@@ -188,7 +209,7 @@ internal sealed partial class PetWindow
             };
             mailRows.Children.Add(link);
         }
-        if (MailPoseActive)
+        if (mailNotices.Count > 0)
         {
             var functions = new Button { Content = UiText.T("功能菜单"), Style = mailButtonStyle };
             functions.Click += (_, __) =>
@@ -204,7 +225,7 @@ internal sealed partial class PetWindow
 
     private void StartMailTimer()
     {
-        if (mailTimer.IsEnabled) return;
+        if (mailTimer.IsEnabled || !IsVisible && requestedMail == 0) return;
         mailLastFrame = Stopwatch.GetTimestamp();
         mailTimer.Start();
     }
@@ -220,15 +241,25 @@ internal sealed partial class PetWindow
             mailStatus = "未能打开邮件，请重试。";
             if (mailPopup.IsOpen) PopulateMailbox();
         }
-        if (BoardVisible || dragging)
+        if (mailNotices.Count == 0)
+            mailWaveRequested = false;
+
+        if (!IsVisible)
         {
-            if (mailProgress > 0) ClearMailPose(false);
+            if (requestedMail == 0) mailTimer.Stop();
+            return;
+        }
+
+        if (BoardVisible || dragging || menu.IsOpen || settingsOpen || quickPromptOpen)
+        {
+            if (MailPoseActive || mailEnvelope.Visibility == Visibility.Visible)
+                ClearMailPose(false);
             if (mailNotices.Count == 0 && requestedMail == 0) mailTimer.Stop();
             return;
         }
 
-        bool raise = mailNotices.Count > 0 && !menu.IsOpen && !settingsOpen;
-        if (raise && mailProgress == 0)
+        bool waving = mailWaveElapsed < MailWaveDuration;
+        if (mailWaveRequested && mailProgress == 0)
         {
             if (pressed || singleClickTimer.IsEnabled || IsMenuMotion(motion))
                 return;
@@ -236,23 +267,56 @@ internal sealed partial class PetWindow
                 ClearHover();
         }
 
-        double target = raise ? 1 : 0;
-        double next = raise ? Math.Min(target, mailProgress + elapsed / 0.75) :
-            Math.Max(target, mailProgress - elapsed / 0.54);
-        if (next != mailProgress)
-            DrawMailPose(next);
-        if ((mailNotices.Count == 0 && mailProgress == 0 || mailProgress == 1) && requestedMail == 0)
-            mailTimer.Stop();
+        if ((mailWaveRequested || waving) && mailProgress < 1)
+        {
+            DrawMailPose(Math.Min(1, mailProgress + elapsed / 0.75));
+            return;
+        }
+        if (mailWaveRequested || waving)
+        {
+            if (!waving)
+            {
+                mailWaveRequested = false;
+                mailWaveElapsed = 0;
+            }
+            double waveEnd = mailNotices.Count == 0 ?
+                Math.Ceiling(mailWaveElapsed / MailWavePeriod) * MailWavePeriod : MailWaveDuration;
+            mailWaveElapsed += elapsed;
+            if (mailWaveElapsed >= waveEnd)
+                mailWaveElapsed = MailWaveDuration;
+            double wave = 0.5 - 0.5 * Math.Cos(2 * Math.PI * mailWaveElapsed / MailWavePeriod);
+            DrawMailPose(1, wave);
+            return;
+        }
+        if (MailPoseActive)
+            DrawMailPose(Math.Max(0, mailProgress - elapsed / 0.54));
+        if (!MailPoseActive)
+        {
+            ShowMailBadge();
+            if (requestedMail == 0)
+                mailTimer.Stop();
+        }
     }
 
     private void ClearMailPose(bool restoreStanding)
     {
+        if (mailWaveElapsed < MailWaveDuration && mailNotices.Count > 0)
+            mailWaveRequested = true;
+        mailWaveElapsed = MailWaveDuration;
         mailProgress = 0;
         mailEnvelope.Visibility = Visibility.Collapsed;
         if (restoreStanding) StandStill();
     }
 
-    private void DrawMailPose(double progress)
+    private void ShowMailBadge()
+    {
+        mailEnvelopeTilt.Angle = 0;
+        mailEnvelope.Margin = new Thickness(BaseWidth / 2 + spriteViewport.Width / 2 - 9, 91, 0, 0);
+        mailEnvelope.Opacity = settings.Opacity / 100.0;
+        mailEnvelope.Visibility = mailNotices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void DrawMailPose(double progress, double wave = 0)
     {
         mailProgress = progress;
         if (progress == 0)
@@ -262,17 +326,67 @@ internal sealed partial class PetWindow
         }
         if (mailFrames == null) mailFrames = MakeMailFrames();
         double position = Ease(progress) * (mailFrames.Length - 1);
-        DrawSequence(mailFrames, position);
+        if (wave > 0)
+            DrawWavingHand(wave);
+        else
+            DrawSequence(mailFrames, position);
         int index = Math.Min((int)position, mailGrip.Length - 2);
         double fraction = position - index;
         Point grip = mailGrip[index] + (mailGrip[index + 1] - mailGrip[index]) * fraction;
+        grip.X -= MailHandTravel((int)grip.Y, wave);
         double spriteScale = spriteViewport.Height / standing.PixelHeight;
         double left = (BaseWidth - standing.PixelWidth * spriteScale) / 2;
         double top = BaseHeight - 6 - (180 + spriteViewport.Height + 1) / 2;
-        mailEnvelope.Margin = new Thickness(left + grip.X * spriteScale - 14.5,
-            top + grip.Y * spriteScale - 21, 0, 0);
+        mailEnvelope.Margin = new Thickness(left + grip.X * spriteScale - mailEnvelope.Width / 2,
+            top + grip.Y * spriteScale - mailEnvelope.Height * 0.90, 0, 0);
+        mailEnvelopeTilt.Angle = -36 * wave;
         mailEnvelope.Opacity = Ease(progress / 0.30) * settings.Opacity / 100.0;
         mailEnvelope.Visibility = Visibility.Visible;
+    }
+
+    private static double MailHandTravel(int y, double wave)
+    {
+        return 30 * wave * Ease((MailHandHeight - y) / (double)(MailHandHeight - 54));
+    }
+
+    private void DrawWavingHand(double wave)
+    {
+        // Bend only the part of the raised forearm outside the horn. The elbow and body stay fixed.
+        const int channels = 4;
+        const int stride = MailHandWidth * channels;
+        var bounds = new Int32Rect(0, 0, MailHandWidth, MailHandHeight);
+        if (mailWaveFrame == null)
+        {
+            var raised = mailFrames[mailFrames.Length - 1];
+            mailWaveFrame = new WriteableBitmap(raised);
+            mailHandPixels = new byte[stride * MailHandHeight];
+            mailMovedPixels = new byte[mailHandPixels.Length];
+            raised.CopyPixels(bounds, mailHandPixels, stride, 0);
+        }
+        for (int y = 0; y < MailHandHeight; y++)
+        {
+            int row = y * stride;
+            int edge = Math.Max(78, 81 - Math.Max(0, y - 90) / 6);
+            double travel = MailHandTravel(y, wave);
+            int offset = (int)travel;
+            double fraction = travel - offset;
+            for (int x = 0; x < edge; x++)
+            {
+                int sample = x + offset;
+                for (int channel = 0; channel < channels; channel++)
+                {
+                    int from = row + sample * channels + channel;
+                    int current = sample < edge ? mailHandPixels[from] : 0;
+                    int next = sample + 1 < edge ? mailHandPixels[from + channels] : 0;
+                    mailMovedPixels[row + x * channels + channel] =
+                        (byte)(current + (next - current) * fraction + 0.5);
+                }
+            }
+            int edgeOffset = edge * channels;
+            Buffer.BlockCopy(mailHandPixels, row + edgeOffset, mailMovedPixels, row + edgeOffset, stride - edgeOffset);
+        }
+        mailWaveFrame.WritePixels(bounds, mailMovedPixels, stride, 0);
+        Pose(mailWaveFrame);
     }
 
     private BitmapSource[] MakeMailFrames()

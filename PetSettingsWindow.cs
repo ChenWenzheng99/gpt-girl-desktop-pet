@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
@@ -7,6 +8,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
 internal sealed class PetSettingsWindow : PetDialog
@@ -18,6 +20,12 @@ internal sealed class PetSettingsWindow : PetDialog
     private readonly Slider transparencySlider;
 
     internal PetSettingsWindow(PetSettings settings, Action<PetSettings> preview, Action<PetSettings> save)
+        : this(settings, preview, save, null)
+    {
+    }
+
+    internal PetSettingsWindow(PetSettings settings, Action<PetSettings> preview, Action<PetSettings> save,
+        Func<IList<PetShortcut>, IList<MenuEntry>> menuEntries)
         : base("桌宠设置", 670, 555)
     {
         MinWidth = 595;
@@ -28,6 +36,13 @@ internal sealed class PetSettingsWindow : PetDialog
         var root = new DockPanel { Margin = new Thickness(22, 19, 22, 18) };
         Content = root;
         var header = new DockPanel();
+        if (menuEntries != null)
+            AddDocked(header, ActionButton("菜单风格", () =>
+            {
+                var styles = new PetMenuSettingsWindow(draft.Menu, menuEntries(shortcuts)) { Owner = this };
+                if (styles.ShowDialog() == true)
+                    draft.Menu = styles.Draft.Copy();
+            }), Dock.Right);
         AddDocked(header, ActionButton("举牌设置", () =>
         {
             var boardSettings = new PetBoardSettingsWindow(draft.Board) { Owner = this };
@@ -70,6 +85,7 @@ internal sealed class PetSettingsWindow : PetDialog
         languages.SelectionChanged += (_, __) => draft.Language = languages.SelectedIndex == 1 ? UiText.English : UiText.Chinese;
         languageRow.Children.Add(languages);
         appearance.Children.Add(languageRow);
+        appearance.Children.Add(CreateClickExpressionRow());
         sizeSlider = AddSlider(appearance, "桌宠大小", PetSettings.MinimumSize, PetSettings.MaximumSize, draft.Size);
         transparencySlider = AddSlider(appearance, "透明度", 0, 100 - PetSettings.MinimumOpacity, 100 - draft.Opacity);
         sizeSlider.ValueChanged += (_, e) => { draft.Size = (int)e.NewValue; preview(draft); };
@@ -129,6 +145,44 @@ internal sealed class PetSettingsWindow : PetDialog
         };
         listArea.Children.Add(empty);
         body.Children.Add(listArea);
+    }
+
+    private DockPanel CreateClickExpressionRow()
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 4, 0, 2) };
+        var label = Label("单击表情", 14, false);
+        label.Width = 102;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        AddDocked(row, label, Dock.Left);
+        var choices = new ComboBox
+        {
+            ItemsSource = new[] { UiText.T("傻子龙"), UiText.T("呆呆流口水") },
+            SelectedIndex = (int)draft.Menu.Expression, MinWidth = 145,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(choices, UiText.T("单击表情"));
+        AddDocked(row, choices, Dock.Left);
+        var thumbnail = new Image
+        {
+            Width = 51, Height = 32, Margin = new Thickness(10, 0, 0, 0),
+            Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left
+        };
+        Action update = () =>
+        {
+            string frame = PetWindow.ClickExpressionArt(draft.Menu.Expression) + "-" + PetWindow.ClickExpressionFrames;
+            var face = new CroppedBitmap(PetWindow.LoadArt(frame), new Int32Rect(94, 159, 184, 123));
+            face.Freeze();
+            thumbnail.Source = face;
+        };
+        choices.SelectionChanged += (_, __) =>
+        {
+            if (choices.SelectedIndex < 0) return;
+            draft.Menu.Expression = (ClickExpression)choices.SelectedIndex;
+            update();
+        };
+        row.Children.Add(thumbnail);
+        update();
+        return row;
     }
 
     private void MoveShortcut(int direction)

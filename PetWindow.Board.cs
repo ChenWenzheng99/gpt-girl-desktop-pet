@@ -116,7 +116,7 @@ internal sealed partial class PetWindow
             {
                 reminderCard.Visibility = Visibility.Visible;
                 reminderCard.Opacity = 0;
-                ReserveBoardSpace(reminderCard);
+                ReserveBoardSpace(reminderCard, ReminderCardGrip);
             }
             else if (!chat)
             {
@@ -161,12 +161,15 @@ internal sealed partial class PetWindow
                     boardPhase = BoardPhase.Holding;
                     boardClock.Restart();
                     if (isChatBoard) LaunchChatBrowser();
-                    else if (isReminderBoard) RingReminderClock();
-                    else RefreshBoardReadings();
+                    else if (!isReminderBoard) RefreshBoardReadings();
                 }
                 break;
             case BoardPhase.Holding:
-                if (isChatBoard || isReminderBoard)
+                if (isReminderBoard)
+                {
+                    if (!AnimateReminderPose(elapsed)) boardMotionTimer.Stop();
+                }
+                else if (isChatBoard)
                     boardMotionTimer.Stop();
                 else if (elapsed >= settings.Board.Seconds)
                     LowerBoard();
@@ -195,7 +198,8 @@ internal sealed partial class PetWindow
     private void DrawBoard(double progress)
     {
         boardProgress = progress;
-        DrawSequence(boardFrames, progress * (boardFrames.Length - 1));
+        if (isReminderBoard) DrawReminderPose(progress);
+        else DrawSequence(boardFrames, progress * (boardFrames.Length - 1));
         if (isChatBoard)
         {
             DrawChatBoard(progress);
@@ -204,14 +208,12 @@ internal sealed partial class PetWindow
         boardScreenShift.Y = -boardScreenOffset * (1 - progress);
         boardScale.ScaleX = boardScale.ScaleY = 0.90 + 0.10 * progress;
         FrameworkElement card = isReminderBoard ? (FrameworkElement)reminderCard : board;
-        card.Opacity = Ease((progress - 0.16) / 0.34);
-        double grip = 60 + (RaisedGrip - 60) * Math.Pow(progress, 1.12);
+        card.Opacity = isReminderBoard ? Ease((progress - 0.37) / 0.52) : Ease((progress - 0.16) / 0.34);
+        double grip = isReminderBoard ? ReminderCardGrip - 15 * (1 - progress) :
+            60 + (RaisedGrip - 60) * Math.Pow(progress, 1.12);
         card.Margin = new Thickness(0, 0, 0, grip);
         if (isReminderBoard)
-        {
             card.IsHitTestVisible = progress >= 0.90 && boardPhase != BoardPhase.Lowering;
-            DrawReminderClock(grip, card.Opacity);
-        }
     }
 
     private void RefreshBoardReadings()
@@ -220,7 +222,7 @@ internal sealed partial class PetWindow
             board.Update(DateTime.Now, boardSampler.Capture(settings.Board));
     }
 
-    private void ReserveBoardSpace(FrameworkElement card)
+    private void ReserveBoardSpace(FrameworkElement card, double grip = RaisedGrip)
     {
         card.LayoutTransform = Transform.Identity;
         card.Margin = new Thickness(0);
@@ -238,7 +240,7 @@ internal sealed partial class PetWindow
         bool hasWorkArea = GetMonitorInfo(MonitorFromWindow(handle, 2), ref monitor);
         if (hasWorkArea && normalizedHeight > 0)
         {
-            double available = (monitor.Work.Bottom - monitor.Work.Top) / deviceScale - RaisedGrip - 10;
+            double available = (monitor.Work.Bottom - monitor.Work.Top) / deviceScale - grip - 10;
             double layoutScale = Math.Max(0.32, Math.Min(1, available / normalizedHeight));
             if (layoutScale < 1)
             {
@@ -246,7 +248,7 @@ internal sealed partial class PetWindow
                 normalizedHeight *= layoutScale;
             }
         }
-        double height = Math.Max(BaseHeight, RaisedGrip + normalizedHeight + 16);
+        double height = Math.Max(BaseHeight, grip + normalizedHeight + 16);
         int pixels = (int)Math.Ceiling(height * deviceScale);
         int top = old.Bottom - pixels;
         if (hasWorkArea) top = Math.Max(monitor.Work.Top, top);

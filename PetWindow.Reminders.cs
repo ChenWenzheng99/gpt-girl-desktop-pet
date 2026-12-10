@@ -5,18 +5,21 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
-using System.Windows.Shapes;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 internal sealed partial class PetWindow
 {
+    private const double ReminderCardGrip = 190;
+    private const double ReminderGestureSeconds = 1.20;
+    private const int ReminderPoseFrames = 7;
+
     private ReminderStore reminderStore;
     private Exception reminderStoreError;
     private DispatcherTimer reminderTimer;
     private Border reminderCard;
-    private Path reminderClock;
-    private readonly RotateTransform reminderClockTilt = new RotateTransform();
+    private BitmapSource[] reminderFrames;
+    private double reminderTilt, reminderLift;
     private TextBlock reminderKind, reminderTime, reminderSubject, reminderBusyText;
     private Button reminderJoin, reminderPause, reminderExtend, reminderClose;
     private Popup reminderBusyPopup;
@@ -34,8 +37,6 @@ internal sealed partial class PetWindow
 
         reminderCard = CreateReminderCard();
         stage.Children.Add(reminderCard);
-        reminderClock = CreateReminderClock();
-        stage.Children.Add(reminderClock);
         reminderBusyText = new TextBlock
         {
             Foreground = Brush("#FCF7FF"), FontSize = 14, TextWrapping = TextWrapping.Wrap
@@ -103,7 +104,14 @@ internal sealed partial class PetWindow
                 SystemSounds.Exclamation.Play();
                 reminderPreviewUntil = now.AddSeconds(8);
                 reminderBusyText.Text = "⏰  " + first.Subject + "\n" + first.DueUtc.ToLocalTime().ToString("g", UiText.Culture);
+                NotifyInTray(TrayNotice.Reminder, UiText.T(PetReminder.KindLabel(first.Kind)),
+                    first.Subject + "\n" + first.DueUtc.ToLocalTime().ToString("g", UiText.Culture));
             }
+        }
+        if (!IsVisible)
+        {
+            reminderBusyPopup.IsOpen = false;
+            return;
         }
         if (isReminderBoard)
         {
@@ -111,7 +119,11 @@ internal sealed partial class PetWindow
             {
                 currentReminder = first;
                 viewedCountdown = null;
-                if (boardPhase == BoardPhase.Holding) RingReminderClock();
+                if (boardPhase == BoardPhase.Holding)
+                {
+                    boardClock.Restart();
+                    boardMotionTimer.Start();
+                }
             }
             reminderBusyPopup.IsOpen = false;
             if (boardPhase != BoardPhase.Lowering) RefreshReminderCard();
@@ -163,36 +175,25 @@ internal sealed partial class PetWindow
         };
     }
 
-    private Path CreateReminderClock()
+    private void DrawReminderPose(double progress)
     {
-        return new Path
-        {
-            Width = 44, Height = 45, Stretch = Stretch.Uniform,
-            Fill = Brush("#FAE8C4"), Stroke = Brush("#4B3268"), StrokeThickness = 1.8,
-            Data = Geometry.Parse("M 5,10 Q 3,4 11,3 L 14,6 Z M 26,6 L 29,3 Q 37,4 35,10 Z " +
-                "M 20,7 A 14,14 0 1 1 20,35 A 14,14 0 0 1 20,7 Z " +
-                "M 20,12 L 20,21 L 26,25 M 10,32 L 7,37 M 30,32 L 33,37"),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-            RenderTransformOrigin = new Point(0.5, 0.8), RenderTransform = Combine(reminderClockTilt, boardScreenShift),
-            Visibility = Visibility.Collapsed, IsHitTestVisible = false
-        };
+        if (reminderFrames == null)
+            reminderFrames = LoadSequence("reminder", ReminderPoseFrames);
+        double gesture = Ease((progress - 0.70) / 0.30);
+        DrawSequence(reminderFrames, progress * ReminderPoseFrames,
+            y: reminderLift * gesture, angle: reminderTilt * gesture);
     }
 
-    private void DrawReminderClock(double grip, double opacity)
+    private bool AnimateReminderPose(double elapsed)
     {
-        reminderClock.Visibility = Visibility.Visible;
-        reminderClock.Opacity = opacity;
-        reminderClock.Margin = new Thickness(BaseWidth / 2 - 63, 0, 0, grip - 13);
-    }
-
-    private void RingReminderClock()
-    {
-        if (currentReminder == null) return;
-        var animation = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        double[] angles = { 0, -10, 8, -5, 3, 0 };
-        for (int i = 0; i < angles.Length; i++)
-            animation.KeyFrames.Add(new LinearDoubleKeyFrame(angles[i], KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(75 * i))));
-        reminderClockTilt.BeginAnimation(RotateTransform.AngleProperty, animation);
+        if (currentReminder == null) return false;
+        double phase = Math.Min(1, elapsed / ReminderGestureSeconds);
+        double nod = Math.Sin(2 * Math.PI * phase);
+        double strength = Ease(phase / 0.18) * Ease((1 - phase) / 0.32);
+        reminderTilt = -4 * nod * strength;
+        reminderLift = -6 * nod * nod * strength;
+        DrawReminderPose(1);
+        return phase < 1;
     }
 
     private static TextBlock ReminderLabel(double font, bool bold)
@@ -261,7 +262,7 @@ internal sealed partial class PetWindow
     private void ResetReminderBoard()
     {
         reminderCard.Visibility = Visibility.Collapsed;
-        reminderClock.Visibility = Visibility.Collapsed;
+        reminderTilt = reminderLift = 0;
         currentReminder = null;
         viewedCountdown = null;
     }

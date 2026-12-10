@@ -85,12 +85,16 @@ internal sealed class PetSettings
     internal int Size = 100;
     internal int Opacity = 100;
     internal BoardPreferences Board = new BoardPreferences();
+    internal MenuPreferences Menu = new MenuPreferences();
     internal string Language = UiText.Normalize(null);
+    internal bool OnTop = true;
+    internal bool HoverAnimations = true;
     internal readonly List<PetShortcut> Shortcuts = new List<PetShortcut>();
 
     internal PetSettings Copy()
     {
-        var copy = new PetSettings { Size = Size, Opacity = Opacity, Board = Board.Copy(), Language = Language };
+        var copy = new PetSettings { Size = Size, Opacity = Opacity, Board = Board.Copy(), Language = Language,
+            OnTop = OnTop, HoverAnimations = HoverAnimations, Menu = Menu.Copy() };
         copy.Shortcuts.AddRange(Shortcuts);
         return copy;
     }
@@ -105,6 +109,7 @@ internal sealed class SettingsStore
         this.path = path;
     }
 
+    internal string FilePath { get { return path; } }
     internal string ProfileDirectory { get { return Path.GetDirectoryName(path); } }
 
     internal static SettingsStore ForCurrentUser()
@@ -128,7 +133,10 @@ internal sealed class SettingsStore
                 settings.Size = ReadPercent(root, "size", PetSettings.MinimumSize, PetSettings.MaximumSize);
                 settings.Opacity = ReadPercent(root, "opacity", PetSettings.MinimumOpacity, 100);
                 settings.Board = BoardPreferences.FromXml(root.Element("board"));
+                settings.Menu = MenuPreferences.FromXml(root.Element("board") == null ? null : root.Element("board").Element("menu"));
                 settings.Language = UiText.Normalize((string)root.Attribute("language"));
+                settings.OnTop = ReadSwitch(root, "topmost");
+                settings.HoverAnimations = ReadSwitch(root, "hover");
                 foreach (XElement item in root.Elements("shortcut"))
                 {
                     string name = (string)item.Attribute("name");
@@ -153,8 +161,11 @@ internal sealed class SettingsStore
         Directory.CreateDirectory(directory);
         string temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
         var root = new XElement("pet-settings", new XAttribute("size", settings.Size), new XAttribute("opacity", settings.Opacity),
-            new XAttribute("language", settings.Language));
-        root.Add(settings.Board.ToXml());
+            new XAttribute("language", settings.Language), new XAttribute("topmost", settings.OnTop),
+            new XAttribute("hover", settings.HoverAnimations));
+        var board = settings.Board.ToXml();
+        board.Add(settings.Menu.ToXml());
+        root.Add(board);
         foreach (var item in settings.Shortcuts)
             root.Add(new XElement("shortcut", new XAttribute("name", item.Name), new XAttribute("kind", item.Kind), item.Target));
         try
@@ -170,6 +181,12 @@ internal sealed class SettingsStore
             if (File.Exists(temporary))
                 File.Delete(temporary);
         }
+    }
+
+    private static bool ReadSwitch(XElement element, string name)
+    {
+        bool value;
+        return !bool.TryParse((string)element.Attribute(name), out value) || value;
     }
 
     private static int ReadPercent(XElement element, string attribute, int minimum, int maximum)

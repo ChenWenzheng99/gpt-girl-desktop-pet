@@ -47,6 +47,7 @@ internal sealed partial class PetWindow
             (BoardVisible && boardPhase != BoardPhase.Lowering && (!isChatBoard || chatBrowser == IntPtr.Zero)))
             return;
 
+        if (!IsVisible) RestoreFromTray();
         menu.IsOpen = false;
         quickPromptOpen = true;
         if (text) FinishQuickPrompt(true);

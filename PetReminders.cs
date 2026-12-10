@@ -136,6 +136,11 @@ internal sealed class ReminderStore
     internal ReminderStore(string directory)
     {
         path = Path.Combine(directory, "Reminders.xml");
+        Reload();
+    }
+
+    internal void Reload()
+    {
         if (File.Exists(path))
         {
             using (var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
@@ -147,7 +152,7 @@ internal sealed class ReminderStore
 
     internal List<PetReminder> Entries()
     {
-        return data.Elements("Item").Select(Read).OrderBy(item => item.DueUtc ?? DateTime.MaxValue).ToList();
+        return data.Elements("Item").Select(ReadItem).OrderBy(item => item.DueUtc ?? DateTime.MaxValue).ToList();
     }
 
     internal List<ReminderAlert> Alerts()
@@ -181,7 +186,15 @@ internal sealed class ReminderStore
     internal void Acknowledge(string id)
     {
         var next = new XElement(data);
-        next.Elements("Alert").Where(value => (string)value.Attribute("id") == id).Remove();
+        var alert = next.Elements("Alert").FirstOrDefault(value => (string)value.Attribute("id") == id);
+        if (alert == null) return;
+        long due = (long)alert.Attribute("due");
+        var seen = next.Elements("Seen").FirstOrDefault(value => (string)value.Attribute("id") == id);
+        if (seen == null)
+            next.Add(new XElement("Seen", new XAttribute("id", id), new XAttribute("due", due)));
+        else if ((long)seen.Attribute("due") < due)
+            seen.SetAttributeValue("due", due);
+        alert.Remove();
         Commit(next);
     }
 
@@ -193,10 +206,12 @@ internal sealed class ReminderStore
         var next = new XElement(data);
         var pending = new HashSet<string>(next.Elements("Alert").Select(value => (string)value.Attribute("id")));
         var items = next.Elements("Item").ToDictionary(value => (string)value.Attribute("id"), StringComparer.Ordinal);
+        var seen = next.Elements("Seen").ToDictionary(value => (string)value.Attribute("id"), value => (long)value.Attribute("due"));
         bool delivered = false;
         foreach (var item in due)
         {
-            if (pending.Add(item.Id))
+            long acknowledged;
+            if ((!seen.TryGetValue(item.Id, out acknowledged) || acknowledged < item.DueUtc.Value.Ticks) && pending.Add(item.Id))
             {
                 next.Add(new XElement("Alert", new XAttribute("id", item.Id), new XAttribute("subject", item.Subject),
                     new XAttribute("kind", (int)item.Kind), new XAttribute("due", item.DueUtc.Value.Ticks),
@@ -237,7 +252,7 @@ internal sealed class ReminderStore
             new XAttribute("link", item.Link ?? ""));
     }
 
-    private static PetReminder Read(XElement element)
+    internal static PetReminder ReadItem(XElement element)
     {
         long ticks = (long?)element.Attribute("due") ?? 0L;
         long paused = (long?)element.Attribute("paused") ?? 0L;

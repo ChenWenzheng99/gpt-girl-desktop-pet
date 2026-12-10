@@ -10,8 +10,8 @@ $wpf = Join-Path $framework 'WPF'
 $compiler = Join-Path $framework 'csc.exe'
 $art = Join-Path $PSScriptRoot 'art'
 $resources = @(Get-ChildItem -LiteralPath $art -Filter '*.png' -File | Where-Object Name -NotLike 'look-*.png' | Sort-Object Name)
-if ($resources.Count -ne 65) {
-    throw "Expected 65 animation PNGs, found $($resources.Count)."
+if ($resources.Count -ne 80) {
+    throw "Expected 80 animation PNGs, found $($resources.Count)."
 }
 $arguments = @(
     '/nologo', '/target:winexe', '/optimize+', '/codepage:65001',
@@ -27,7 +27,8 @@ foreach ($resource in $resources) {
     $arguments += "/resource:$($resource.FullName),PetArt.$($resource.Name)"
 }
 $arguments += "/resource:$(Join-Path $PSScriptRoot 'LICENSE-Artwork.txt'),PetArt.LICENSE.txt"
-foreach ($source in 'GptGirlPet.cs', 'PetSettings.cs', 'PetSettingsWindow.cs', 'WindowsAppIcons.cs', 'PetBoard.cs', 'PetBoardSettingsWindow.cs', 'PetWindow.Board.cs', 'UiText.cs', 'PetMailConnection.cs', 'PetWindow.Mail.cs', 'PetWindow.Chat.cs', 'PetReminders.cs', 'PetReminderWindow.cs', 'PetWindow.Reminders.cs', 'PetQuickPrompt.cs', 'PetWindow.QuickPrompt.cs') {
+$arguments += "/resource:$(Join-Path $art 'pet.ico'),PetArt.pet.ico"
+foreach ($source in 'GptGirlPet.cs', 'PetSettings.cs', 'PetSettingsWindow.cs', 'PetMenuSettingsWindow.cs', 'PetMenuStyle.cs', 'PetMenuFan.cs', 'PetWindow.Menu.cs', 'PetWindow.Tray.cs', 'WindowsAppIcons.cs', 'PetBoard.cs', 'PetBoardSettingsWindow.cs', 'PetWindow.Board.cs', 'UiText.cs', 'PetMailConnection.cs', 'PetWindow.Mail.cs', 'PetWindow.Chat.cs', 'PetReminders.cs', 'PetReminderWindow.cs', 'PetWindow.Reminders.cs', 'PetQuickPrompt.cs', 'PetWindow.QuickPrompt.cs', 'PetSyncData.cs', 'PetGitHubSync.cs', 'PetSyncWindow.cs', 'PetWindow.Sync.cs') {
     $arguments += Join-Path $PSScriptRoot $source
 }
 & $compiler @arguments

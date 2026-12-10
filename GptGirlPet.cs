@@ -27,15 +27,34 @@ internal static class GptGirlPet
         if (PetMailConnection.IsNativeHostLaunch(arguments))
             return PetMailConnection.RunNativeHost();
         bool firstInstance;
+        using (var restore = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\WindowsChatGptDragonGirl.Restore"))
         using (var instance = new Mutex(true, @"Local\WindowsChatGptDragonGirl", out firstInstance))
         {
             if (!firstInstance)
+            {
+                restore.Set();
                 return 0;
+            }
 
             try
             {
-                var application = new Application();
-                return application.Run(new PetWindow(OpenLink));
+                var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+                var pet = new PetWindow(OpenLink);
+                application.MainWindow = pet;
+                var listener = ThreadPool.RegisterWaitForSingleObject(restore, (_, __) =>
+                {
+                    if (!pet.Dispatcher.HasShutdownStarted)
+                        pet.Dispatcher.BeginInvoke(new Action(pet.RestoreFromTray));
+                }, null, Timeout.Infinite, false);
+                try
+                {
+                    if (Array.IndexOf(arguments, "--hidden") >= 0)
+                        new WindowInteropHelper(pet).EnsureHandle();
+                    else
+                        pet.Show();
+                    return application.Run();
+                }
+                finally { listener.Unregister(null); }
             }
             catch (Exception error)
             {
@@ -112,6 +131,8 @@ internal sealed partial class PetWindow : Window
     private readonly BitmapSource[] wings;
     private readonly BitmapSource[] lift;
     private readonly BitmapSource[] expressions;
+    private BitmapSource[] droolingExpressions, activeExpressions;
+    internal const int ClickExpressionFrames = 8;
     private double menuExpression;
     private double expressionFrom;
     private double springClosedAt = -1;
@@ -137,7 +158,9 @@ internal sealed partial class PetWindow : Window
         this.openLink = openLink;
         this.openApp = openApp;
         this.settingsStore = settingsStore;
+        RestoreSyncFiles();
         settings = settingsStore.Load();
+        hoverEnabled = settings.HoverAnimations;
         UiText.Language = settings.Language;
         Title = UiText.T("GPT 娘桌宠");
         WindowStyle = WindowStyle.None;
@@ -146,7 +169,7 @@ internal sealed partial class PetWindow : Window
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         ShowActivated = false;
-        Topmost = true;
+        Topmost = settings.OnTop;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Content = stage;
 
@@ -171,7 +194,8 @@ internal sealed partial class PetWindow : Window
         tail = LoadDetail("tail", standing);
         wings = LoadDetail("wings", LoadArt("wings-3"));
         lift = LoadLift(standing, wings[3]);
-        expressions = LoadSequence("silly", 8);
+        expressions = LoadSequence(ClickExpressionArt(ClickExpression.SillyDragon), ClickExpressionFrames);
+        activeExpressions = expressions;
         character.Source = standing;
         var sprite = new Grid
         {
@@ -205,6 +229,8 @@ internal sealed partial class PetWindow : Window
         menuContent.Children.Add(menuHeading);
 
         var menuItems = new StackPanel();
+        primaryMenuItems = menuItems;
+        baseMenuStyle = menuStyle;
         firstMenuButton = AddMenuItem(menuItems, menuStyle, "打开 ChatGPT", _ => OpenWebsite("https://chatgpt.com/"));
         AddMenuItem(menuItems, menuStyle, "临时聊天", _ => ShowTemporaryChat());
         AddMenuItem(menuItems, menuStyle, "截图问 GPT", _ => StartQuickPrompt(false)).ToolTip = "Ctrl+Alt+S";
@@ -215,20 +241,39 @@ internal sealed partial class PetWindow : Window
         PopulateCustomMenu(menuStyle);
 
         var controls = new StackPanel();
+        controlMenuItems = controls;
         controls.Children.Add(MenuDivider());
         AddMenuItem(controls, menuStyle, "闹钟与待办", _ => OpenReminderPage());
         AddMenuItem(controls, menuStyle, "邮件提醒", _ => ShowMailbox());
+        AddMenuItem(controls, menuStyle, "GitHub 同步", _ => OpenSyncWindow());
         AddMenuItem(controls, menuStyle, "桌宠设置", _ => OpenSettings(menuStyle));
         hoverMenuButton = AddMenuItem(controls, menuStyle, "暂停悬停动画", button =>
         {
-            hoverEnabled = !hoverEnabled;
-            button.Content = UiText.T(hoverEnabled ? "暂停悬停动画" : "启用悬停动画");
+            RunMenuAction(() =>
+            {
+                var next = settings.Copy();
+                next.HoverAnimations = !hoverEnabled;
+                settingsStore.Save(next);
+                settings = next;
+                hoverEnabled = settings.HoverAnimations;
+                button.Content = UiText.T(hoverEnabled ? "暂停悬停动画" : "启用悬停动画");
+            });
         });
         topmostMenuButton = AddMenuItem(controls, menuStyle, "取消置顶", button =>
         {
-            Topmost = !Topmost;
-            button.Content = UiText.T(Topmost ? "取消置顶" : "保持置顶");
+            RunMenuAction(() =>
+            {
+                var next = settings.Copy();
+                next.OnTop = !Topmost;
+                settingsStore.Save(next);
+                settings = next;
+                Topmost = settings.OnTop;
+                button.Content = UiText.T(Topmost ? "取消置顶" : "保持置顶");
+            });
         });
+        hoverMenuButton.Content = UiText.T(hoverEnabled ? "暂停悬停动画" : "启用悬停动画");
+        topmostMenuButton.Content = UiText.T(Topmost ? "取消置顶" : "保持置顶");
+        AddMenuItem(controls, menuStyle, "隐藏到托盘", _ => HideToTray());
         AddMenuItem(controls, menuStyle, "退出桌宠", _ => Close());
         DockPanel.SetDock(controls, Dock.Bottom);
         menuContent.Children.Add(controls);
@@ -246,11 +291,12 @@ internal sealed partial class PetWindow : Window
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
             RenderTransform = Combine(menuScale, menuMove), RenderTransformOrigin = new Point(0.5, 0.85)
         };
+        classicMenuContent = menuContent;
         menu = new Popup
         {
             AllowsTransparency = true, Placement = PlacementMode.Custom, PlacementTarget = stage,
             StaysOpen = false, Child = menuSurface,
-            CustomPopupPlacementCallback = PlaceMenu
+            CustomPopupPlacementCallback = PlaceFunctionMenu
         };
 
         var menuOpenProperty = DependencyPropertyDescriptor.FromProperty(Popup.IsOpenProperty, typeof(Popup));
@@ -268,6 +314,8 @@ internal sealed partial class PetWindow : Window
         InitializeMail(menuStyle);
         InitializeReminders(menuStyle);
         InitializeQuickPrompts();
+        InitializeSync(menuStyle);
+        InitializeTray();
         petButton.MouseEnter += (_, e) => TrackHover(PartAt(e.GetPosition(spriteViewport)));
         petButton.MouseLeave += (_, __) => TrackHover(Motion.Still);
         petButton.PreviewMouseLeftButtonDown += OnPointerDown;
@@ -313,7 +361,7 @@ internal sealed partial class PetWindow : Window
             menu.IsOpen = false;
             return;
         }
-        if (MailPoseActive)
+        if (mailNotices.Count > 0 || MailPoseActive)
         {
             ShowMailbox();
             return;
@@ -325,8 +373,20 @@ internal sealed partial class PetWindow : Window
     {
         double currentExpression = menuExpression;
         ClearHover();
+        var nextExpressions = expressions;
+        if (settings.Menu.Expression == ClickExpression.Drooling)
+        {
+            if (droolingExpressions == null)
+                droolingExpressions = LoadSequence(ClickExpressionArt(ClickExpression.Drooling), ClickExpressionFrames);
+            nextExpressions = droolingExpressions;
+        }
+        if (activeExpressions != nextExpressions)
+            currentExpression = 0;
+        activeExpressions = nextExpressions;
         expressionFrom = currentExpression;
         springClosedAt = -1;
+        menuPage = 0;
+        RenderFunctionMenu();
         menu.IsOpen = true;
         Play(Motion.Spring);
         Animate(menuScale, ScaleTransform.ScaleXProperty, 0.88, 1.04, 1);
@@ -337,7 +397,7 @@ internal sealed partial class PetWindow : Window
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
             if (menu.IsOpen)
-                firstMenuButton.Focus();
+                (menuPageFocus ?? firstMenuButton).Focus();
         }));
     }
 
@@ -430,6 +490,7 @@ internal sealed partial class PetWindow : Window
     {
         if (settingsOpen)
             return;
+        RefreshSyncedSettings();
         var handle = new WindowInteropHelper(this).Handle;
         NativeRectangle rectangle;
         NativeRectangle? anchor = GetWindowRect(handle, out rectangle) ? (NativeRectangle?)rectangle : null;
@@ -443,7 +504,7 @@ internal sealed partial class PetWindow : Window
                 ApplyLanguage();
                 ApplyAppearance(settings, anchor);
                 PopulateCustomMenu(menuStyle);
-            }) { Owner = this };
+            }, shortcuts => MenuEntries(shortcuts)) { Owner = this };
             window.ShowDialog();
         }
         finally
@@ -457,6 +518,7 @@ internal sealed partial class PetWindow : Window
     {
         UiText.Language = settings.Language;
         Title = UiText.T("GPT 娘桌宠");
+        UpdateTrayLabels();
         AutomationProperties.SetName(mailEnvelope, UiText.T("邮件提醒"));
         if (mailPopup.IsOpen) PopulateMailbox();
         menuHeading.Text = UiText.T("GPT 娘");
@@ -472,6 +534,8 @@ internal sealed partial class PetWindow : Window
         double opacity = appearance.Opacity / 100.0;
         spriteViewport.Opacity = opacity;
         shadow.Opacity = opacity;
+        if (mailEnvelope != null)
+            mailEnvelope.Opacity = opacity * (MailPoseActive ? Ease(mailProgress / 0.30) : 1);
         if (displayedSize == appearance.Size)
             return;
         displayedSize = appearance.Size;
@@ -519,6 +583,11 @@ internal sealed partial class PetWindow : Window
         if (e.Key == Key.Escape && menu.IsOpen)
         {
             menu.IsOpen = false;
+            e.Handled = true;
+        }
+        else if (menu.IsOpen && settings.Menu.Layout == MenuLayout.Cards && (e.Key == Key.PageUp || e.Key == Key.PageDown))
+        {
+            ChangeFunctionMenuPage(e.Key == Key.PageDown ? 1 : -1);
             e.Handled = true;
         }
     }
@@ -941,7 +1010,7 @@ internal sealed partial class PetWindow : Window
         double angle = 0, double y = 0)
     {
         menuExpression = expression;
-        DrawSequence(expressions, expression * (expressions.Length - 1), y, scaleX, scaleY, angle);
+        DrawSequence(activeExpressions, expression * (activeExpressions.Length - 1), y, scaleX, scaleY, angle);
     }
 
     private void DrawBounce(double t, double height, double expression = 0)
@@ -1038,7 +1107,12 @@ internal sealed partial class PetWindow : Window
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
-    private static BitmapSource LoadArt(string name)
+    internal static string ClickExpressionArt(ClickExpression expression)
+    {
+        return expression == ClickExpression.Drooling ? "drool" : "silly";
+    }
+
+    internal static BitmapSource LoadArt(string name)
     {
         using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("PetArt." + name + ".png"))
         {
