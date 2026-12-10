@@ -26,6 +26,8 @@ internal static class GptGirlPet
     {
         if (PetMailConnection.IsNativeHostLaunch(arguments))
             return PetMailConnection.RunNativeHost();
+        if (PetMailConnection.IsTaskHostLaunch(arguments))
+            return PetMailConnection.RunNativeHost(true);
         bool firstInstance;
         using (var restore = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\WindowsChatGptDragonGirl.Restore"))
         using (var instance = new Mutex(true, @"Local\WindowsChatGptDragonGirl", out firstInstance))
@@ -245,6 +247,7 @@ internal sealed partial class PetWindow : Window
         controls.Children.Add(MenuDivider());
         AddMenuItem(controls, menuStyle, "闹钟与待办", _ => OpenReminderPage());
         AddMenuItem(controls, menuStyle, "邮件提醒", _ => ShowMailbox());
+        AddMenuItem(controls, menuStyle, "ChatGPT 定时任务", _ => ShowChatTasks());
         AddMenuItem(controls, menuStyle, "GitHub 同步", _ => OpenSyncWindow());
         AddMenuItem(controls, menuStyle, "桌宠设置", _ => OpenSettings(menuStyle));
         hoverMenuButton = AddMenuItem(controls, menuStyle, "暂停悬停动画", button =>
@@ -361,9 +364,9 @@ internal sealed partial class PetWindow : Window
             menu.IsOpen = false;
             return;
         }
-        if (mailNotices.Count > 0 || MailPoseActive)
+        if (mailNotices.Count > 0 || taskNotices.Count > 0 || MailPoseActive)
         {
-            ShowMailbox();
+            OpenRaisedNotice();
             return;
         }
         ShowPetMenu();

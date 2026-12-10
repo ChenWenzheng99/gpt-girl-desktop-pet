@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -89,17 +90,18 @@ internal sealed partial class PetWindow
         envelopeArt.Children.Add(new GeometryDrawing(null, outline,
             Geometry.Parse("M 2,5 L 14,14 L 26,5 M 2,20 L 11,12 M 26,20 L 17,12")));
         envelopeArt.Freeze();
-        var envelope = new DrawingImage(envelopeArt);
+        envelopeArtwork = new DrawingImage(envelopeArt);
+        envelopeArtwork.Freeze();
         mailEnvelope = new Button
         {
-            Content = new Image { Source = envelope, Width = 32, Height = 24 },
+            Content = new Image { Source = envelopeArtwork, Width = 32, Height = 24 },
             Width = 34, Height = 27, HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top, Template = petButton.Template,
             RenderTransform = mailEnvelopeTilt, RenderTransformOrigin = new Point(0.5, 0.90),
             Visibility = Visibility.Collapsed, Cursor = Cursors.Hand
         };
         AutomationProperties.SetName(mailEnvelope, UiText.T("邮件提醒"));
-        mailEnvelope.Click += (_, __) => ShowMailbox();
+        mailEnvelope.Click += (_, __) => OpenRaisedNotice();
         stage.Children.Add(mailEnvelope);
 
         mailTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(20) };
@@ -115,6 +117,7 @@ internal sealed partial class PetWindow
             if (!Dispatcher.HasShutdownStarted)
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => OnMailPacket(packet)));
         });
+        InitializeChatTasks();
     }
 
     private void OnMailPacket(MailPacket packet)
@@ -166,6 +169,17 @@ internal sealed partial class PetWindow
 
     private void ShowMailbox()
     {
+        ShowNoticePopup(false);
+    }
+
+    private void ShowChatTasks()
+    {
+        ShowNoticePopup(true);
+    }
+
+    private void ShowNoticePopup(bool tasks)
+    {
+        taskPopup = tasks;
         menu.IsOpen = false;
         PopulateMailbox();
         mailPopup.IsOpen = true;
@@ -177,12 +191,14 @@ internal sealed partial class PetWindow
         mailRows.Children.Clear();
         var heading = new TextBlock
         {
-            Text = UiText.T("邮件提醒"), Foreground = Brush("#FAF6FF"), FontWeight = FontWeights.SemiBold,
+            Text = UiText.T(taskPopup ? "ChatGPT 定时任务" : "邮件提醒"), Foreground = Brush("#FAF6FF"), FontWeight = FontWeights.SemiBold,
             FontSize = 15, Margin = new Thickness(10, 4, 8, 6), Focusable = true
         };
         mailRows.Children.Add(heading);
-        string status = !mailConnected ? "等待 Thunderbird 邮件扩展连接。" :
-            mailStatus ?? (mailNotices.Count == 0 ? "暂无新邮件。" : null);
+        string status = taskPopup
+            ? taskNotices.Count == 0 ? (taskConnected ? "暂无定时任务更新。" : "等待 ChatGPT 浏览器扩展连接。") : null
+            : !mailConnected ? "等待 Thunderbird 邮件扩展连接。" :
+                mailStatus ?? (mailNotices.Count == 0 ? "暂无新邮件。" : null);
         if (status != null)
         {
             mailRows.Children.Add(new TextBlock
@@ -191,7 +207,8 @@ internal sealed partial class PetWindow
                 Margin = new Thickness(10, 4, 8, 8)
             });
         }
-        foreach (var notice in mailNotices)
+        if (taskPopup) AppendTaskNoticeRows();
+        foreach (var notice in taskPopup ? Enumerable.Empty<MailNotice>() : mailNotices)
         {
             int id = notice.Id;
             var link = new Button
@@ -209,7 +226,7 @@ internal sealed partial class PetWindow
             };
             mailRows.Children.Add(link);
         }
-        if (mailNotices.Count > 0)
+        if (mailNotices.Count > 0 || taskNotices.Count > 0)
         {
             var functions = new Button { Content = UiText.T("功能菜单"), Style = mailButtonStyle };
             functions.Click += (_, __) =>
@@ -225,7 +242,7 @@ internal sealed partial class PetWindow
 
     private void StartMailTimer()
     {
-        if (mailTimer.IsEnabled || !IsVisible && requestedMail == 0) return;
+        if (mailTimer.IsEnabled || !IsVisible && requestedMail == 0 && taskOpening == null) return;
         mailLastFrame = Stopwatch.GetTimestamp();
         mailTimer.Start();
     }
@@ -235,6 +252,8 @@ internal sealed partial class PetWindow
         long now = Stopwatch.GetTimestamp();
         double elapsed = Math.Min(0.065, (now - mailLastFrame) / (double)Stopwatch.Frequency);
         mailLastFrame = now;
+        if (taskOpening != null && (!taskConnected || DateTime.UtcNow >= taskOpenDeadline))
+            OpenTaskInDefaultBrowser(taskOpening);
         if (requestedMail != 0 && DateTime.UtcNow >= mailOpenDeadline)
         {
             requestedMail = 0;
@@ -246,7 +265,7 @@ internal sealed partial class PetWindow
 
         if (!IsVisible)
         {
-            if (requestedMail == 0) mailTimer.Stop();
+            if (requestedMail == 0 && taskOpening == null) mailTimer.Stop();
             return;
         }
 
@@ -254,32 +273,37 @@ internal sealed partial class PetWindow
         {
             if (MailPoseActive || mailEnvelope.Visibility == Visibility.Visible)
                 ClearMailPose(false);
-            if (mailNotices.Count == 0 && requestedMail == 0) mailTimer.Stop();
+            if (mailNotices.Count == 0 && taskNotices.Count == 0 && requestedMail == 0 && taskOpening == null) mailTimer.Stop();
             return;
         }
 
         bool waving = mailWaveElapsed < MailWaveDuration;
-        if (mailWaveRequested && mailProgress == 0)
+        var nextTask = taskNotices.LastOrDefault(task => task.Wave);
+        if ((mailWaveRequested || nextTask != null) && mailProgress == 0)
         {
             if (pressed || singleClickTimer.IsEnabled || IsMenuMotion(motion))
                 return;
             if (motion != Motion.Still)
                 ClearHover();
+            taskPose = nextTask;
         }
 
-        if ((mailWaveRequested || waving) && mailProgress < 1)
+        bool wantWave = taskPose != null ? taskPose.Wave && taskNotices.Contains(taskPose) : mailWaveRequested;
+        if ((wantWave || waving) && mailProgress < 1)
         {
             DrawMailPose(Math.Min(1, mailProgress + elapsed / 0.75));
             return;
         }
-        if (mailWaveRequested || waving)
+        if (wantWave || waving)
         {
             if (!waving)
             {
-                mailWaveRequested = false;
+                if (taskPose != null) taskPose.Wave = false;
+                else mailWaveRequested = false;
                 mailWaveElapsed = 0;
             }
-            double waveEnd = mailNotices.Count == 0 ?
+            bool stillUnread = taskPose != null ? taskNotices.Contains(taskPose) : mailNotices.Count > 0;
+            double waveEnd = !stillUnread ?
                 Math.Ceiling(mailWaveElapsed / MailWavePeriod) * MailWavePeriod : MailWaveDuration;
             mailWaveElapsed += elapsed;
             if (mailWaveElapsed >= waveEnd)
@@ -293,15 +317,19 @@ internal sealed partial class PetWindow
         if (!MailPoseActive)
         {
             ShowMailBadge();
-            if (requestedMail == 0)
+            if (requestedMail == 0 && taskOpening == null && !mailWaveRequested && !taskNotices.Any(task => task.Wave))
                 mailTimer.Stop();
         }
     }
 
     private void ClearMailPose(bool restoreStanding)
     {
-        if (mailWaveElapsed < MailWaveDuration && mailNotices.Count > 0)
-            mailWaveRequested = true;
+        if (mailWaveElapsed < MailWaveDuration)
+        {
+            if (taskPose != null && taskNotices.Contains(taskPose)) taskPose.Wave = true;
+            else if (taskPose == null && mailNotices.Count > 0) mailWaveRequested = true;
+        }
+        taskPose = null;
         mailWaveElapsed = MailWaveDuration;
         mailProgress = 0;
         mailEnvelope.Visibility = Visibility.Collapsed;
@@ -310,10 +338,12 @@ internal sealed partial class PetWindow
 
     private void ShowMailBadge()
     {
+        SetRaisedNoticeArtwork(taskNotices.Count > 0 &&
+            (mailNotices.Count == 0 || taskNotices[0].Arrived >= mailNotices[0].Arrived));
         mailEnvelopeTilt.Angle = 0;
         mailEnvelope.Margin = new Thickness(BaseWidth / 2 + spriteViewport.Width / 2 - 9, 91, 0, 0);
         mailEnvelope.Opacity = settings.Opacity / 100.0;
-        mailEnvelope.Visibility = mailNotices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        mailEnvelope.Visibility = mailNotices.Count > 0 || taskNotices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void DrawMailPose(double progress, double wave = 0)
@@ -325,6 +355,7 @@ internal sealed partial class PetWindow
             return;
         }
         if (mailFrames == null) mailFrames = MakeMailFrames();
+        SetRaisedNoticeArtwork(taskPose != null);
         double position = Ease(progress) * (mailFrames.Length - 1);
         if (wave > 0)
             DrawWavingHand(wave);

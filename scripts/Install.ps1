@@ -24,6 +24,21 @@ if (Test-Path -LiteralPath $mailSource -PathType Container) {
         $files += @{ Source = Join-Path $mailSource $asset; Target = Join-Path $mailDestination $asset }
     }
 }
+$browserSource = Join-Path $SourceDirectory 'browser'
+$browserDestination = Join-Path $InstallDirectory 'Browser'
+if (Test-Path -LiteralPath $browserSource -PathType Container) {
+    $browserFiles = @(
+        'Enable-ChatGPT-Tasks.cmd',
+        'Register-ChatGptTaskBridge.ps1',
+        'chatgpt-tasks\manifest.json',
+        'chatgpt-tasks\background.js',
+        'chatgpt-tasks\popup.html',
+        'chatgpt-tasks\popup.js'
+    )
+    foreach ($asset in $browserFiles) {
+        $files += @{ Source = Join-Path $browserSource $asset; Target = Join-Path $browserDestination $asset }
+    }
+}
 foreach ($file in $files) {
     if (!(Test-Path -LiteralPath $file.Source -PathType Leaf)) {
         throw "Missing installation file: $($file.Source). Extract the complete ZIP or build the program first."
@@ -148,7 +163,7 @@ function Set-InstalledFile($file) {
             }
             return
         } catch [IO.IOException] {
-            # Thunderbird's native host can briefly hold the executable after the desktop window exits.
+            # Native messaging hosts can briefly hold the executable after the desktop window exits.
             $code = $_.Exception.HResult -band 0xFFFF
             if ($code -notin @(32, 33) -or $clock.Elapsed.TotalSeconds -ge 8) { throw }
             Start-Sleep -Milliseconds 180

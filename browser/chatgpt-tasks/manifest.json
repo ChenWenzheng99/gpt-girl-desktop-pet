@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "GPT 娘 · ChatGPT 定时任务",
+  "version": "1.0.0",
+  "description": "Read existing ChatGPT task notifications in this browser profile and relay their conversation links to GPT Girl Desktop Pet.",
+  "permissions": [
+    "alarms",
+    "nativeMessaging",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "GPT 娘 · 连接 ChatGPT 定时任务",
+    "default_popup": "popup.html"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmTcmGpZkD1IK0qGUYYu/cmJHvdpt2N51B+ViUVGV9TXSKpwywWal6knAB+qBC9DWNjl27radeOqfuCLQaX6kDwujWPQT7wQSlSeYluf6RYCfnyVtyfSUOUDFkNfMdb9LQde2nUIoViFjMNvCeuqnt1xS+Wp1XFxJPlzNsXR6qXHCLqbsxvmU+7WIWEh24eZpWwoIVvWsB+YU5S6bhhK/qUtftUXdPxI6ALbQo0M36GJx3W+oMhlipN067csPvZyfQ8bqDMBNXl2JAB+lhXXxUs5Sd+0JGA6ccpmyWYt/qTWf3cc7HnLlqYDkY07imY5B5+v7PGVoHbqsPGnp8ldMtQIDAQAB"
+}

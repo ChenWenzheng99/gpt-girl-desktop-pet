@@ -14,12 +14,20 @@ internal sealed class MailPacket
     public string session { get; set; }
     public int id { get; set; }
     public string source { get; set; }
+    public string token { get; set; }
+    public string url { get; set; }
 }
 
 internal sealed class PetMailConnection : IDisposable
 {
     private const int MaxFrame = 4096;
     private const string AddonId = "gpt-girl-mail@chenwenzheng99.github.io";
+    private const string TaskOrigin = "chrome-extension://eponaffgkanplcaiokgcpfpcimeonjja/";
+
+    internal static bool IsTaskHostLaunch(string[] arguments)
+    {
+        return arguments.Length > 0 && arguments[0] == TaskOrigin;
+    }
 
     internal static bool IsNativeHostLaunch(string[] arguments)
     {
@@ -31,18 +39,20 @@ internal sealed class PetMailConnection : IDisposable
     private readonly object gate = new object();
     private readonly object writeGate = new object();
     private readonly Action<MailPacket> receive;
+    private readonly bool taskChannel;
     private NamedPipeServerStream current;
     private bool disposed;
 
-    internal PetMailConnection(Action<MailPacket> receive)
+    internal PetMailConnection(Action<MailPacket> receive, bool taskChannel = false)
     {
         this.receive = receive;
+        this.taskChannel = taskChannel;
         Task.Factory.StartNew(Listen, TaskCreationOptions.LongRunning);
     }
 
-    private static string PipeName
+    private static string PipeName(bool taskChannel)
     {
-        get { return "GptGirl.Mail." + WindowsIdentity.GetCurrent().User.Value; }
+        return (taskChannel ? "GptGirl.ChatTasks." : "GptGirl.Mail.") + WindowsIdentity.GetCurrent().User.Value;
     }
 
     private void Listen()
@@ -55,7 +65,7 @@ internal sealed class PetMailConnection : IDisposable
             lock (gate) if (disposed) return;
             try
             {
-                using (var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1,
+                using (var pipe = new NamedPipeServerStream(PipeName(taskChannel), PipeDirection.InOut, 1,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous, MaxFrame, MaxFrame, permission))
                 {
                     lock (gate)
@@ -103,11 +113,11 @@ internal sealed class PetMailConnection : IDisposable
         });
     }
 
-    internal static int RunNativeHost()
+    internal static int RunNativeHost(bool taskChannel = false)
     {
         try
         {
-            using (var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous))
+            using (var pipe = new NamedPipeClientStream(".", PipeName(taskChannel), PipeDirection.InOut, PipeOptions.Asynchronous))
             {
                 pipe.Connect(1100);
                 var input = Console.OpenStandardInput();

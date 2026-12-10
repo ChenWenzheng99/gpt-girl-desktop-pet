@@ -10,3 +10,4 @@ Reminders.xml.new
 ChatBrowser*/
 mail/*.xpi
 mail/com.gptgirl.mail.json
+browser/com.gptgirl.chat_tasks.json

@@ -5,7 +5,7 @@ using Forms = System.Windows.Forms;
 
 internal sealed partial class PetWindow
 {
-    private enum TrayNotice { None, Mail, Reminder }
+    private enum TrayNotice { None, Mail, Reminder, ChatTask }
 
     private Forms.NotifyIcon trayIcon;
     private Forms.ContextMenuStrip trayMenu;
@@ -70,7 +70,7 @@ internal sealed partial class PetWindow
         ClearMailPose(true);
         ClearHover();
         Hide();
-        if (requestedMail == 0) mailTimer.Stop();
+        if (requestedMail == 0 && taskOpening == null) mailTimer.Stop();
         UpdateTrayLabels();
     }
 
@@ -101,6 +101,8 @@ internal sealed partial class PetWindow
         RestoreFromTray();
         if (notice == TrayNotice.Mail && mailNotices.Count > 0 && !BoardVisible)
             ShowMailbox();
+        if (notice == TrayNotice.ChatTask && taskNotices.Count > 0)
+            OpenTaskNotice(taskNotices[0]);
         if (notice == TrayNotice.Reminder && reminderTimer.IsEnabled)
             TickReminders();
     }

@@ -82,6 +82,7 @@ internal sealed partial class PetWindow
             case "图像创作": return "\uEB9F";
             case "闹钟与待办": return "\uE823";
             case "邮件提醒": return "\uE715";
+            case "ChatGPT 定时任务": return "\uE8BD";
             case "GitHub 同步": return "\uE895";
             case "桌宠设置": return "\uE713";
             case "暂停悬停动画": return "\uE768";

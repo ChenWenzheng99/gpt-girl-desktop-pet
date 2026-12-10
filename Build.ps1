@@ -28,7 +28,7 @@ foreach ($resource in $resources) {
 }
 $arguments += "/resource:$(Join-Path $PSScriptRoot 'LICENSE-Artwork.txt'),PetArt.LICENSE.txt"
 $arguments += "/resource:$(Join-Path $art 'pet.ico'),PetArt.pet.ico"
-foreach ($source in 'GptGirlPet.cs', 'PetSettings.cs', 'PetSettingsWindow.cs', 'PetMenuSettingsWindow.cs', 'PetMenuStyle.cs', 'PetMenuFan.cs', 'PetWindow.Menu.cs', 'PetWindow.Tray.cs', 'WindowsAppIcons.cs', 'PetBoard.cs', 'PetBoardSettingsWindow.cs', 'PetWindow.Board.cs', 'UiText.cs', 'PetMailConnection.cs', 'PetWindow.Mail.cs', 'PetWindow.Chat.cs', 'PetReminders.cs', 'PetReminderWindow.cs', 'PetWindow.Reminders.cs', 'PetQuickPrompt.cs', 'PetWindow.QuickPrompt.cs', 'PetSyncData.cs', 'PetGitHubSync.cs', 'PetSyncWindow.cs', 'PetWindow.Sync.cs') {
+foreach ($source in 'GptGirlPet.cs', 'PetSettings.cs', 'PetSettingsWindow.cs', 'PetMenuSettingsWindow.cs', 'PetMenuStyle.cs', 'PetMenuFan.cs', 'PetWindow.Menu.cs', 'PetWindow.Tray.cs', 'PetWindow.ChatTasks.cs', 'WindowsAppIcons.cs', 'PetBoard.cs', 'PetBoardSettingsWindow.cs', 'PetWindow.Board.cs', 'UiText.cs', 'PetMailConnection.cs', 'PetWindow.Mail.cs', 'PetWindow.Chat.cs', 'PetReminders.cs', 'PetReminderWindow.cs', 'PetWindow.Reminders.cs', 'PetQuickPrompt.cs', 'PetWindow.QuickPrompt.cs', 'PetSyncData.cs', 'PetGitHubSync.cs', 'PetSyncWindow.cs', 'PetWindow.Sync.cs') {
     $arguments += Join-Path $PSScriptRoot $source
 }
 & $compiler @arguments

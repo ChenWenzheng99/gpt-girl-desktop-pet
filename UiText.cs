@@ -26,6 +26,12 @@ internal static class UiText
     private static readonly Dictionary<string, string> EnglishText = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         { "菜单风格", "Menu Style" },
+        { "ChatGPT 定时任务", "ChatGPT Scheduled Tasks" },
+        { "你有新的 ChatGPT 定时任务更新。", "A ChatGPT scheduled task has an update." },
+        { "暂无定时任务更新。", "No scheduled task updates yet." },
+        { "等待 ChatGPT 浏览器扩展连接。", "Waiting for the ChatGPT browser extension." },
+        { "打开任务对话", "Open task conversation" },
+        { "打开任务列表", "Open scheduled tasks" },
         { "隐藏到托盘", "Hide to tray" },
         { "显示桌宠", "Show desktop pet" },
         { "新邮件", "New mail" },

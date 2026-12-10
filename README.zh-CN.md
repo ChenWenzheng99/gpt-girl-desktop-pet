@@ -10,7 +10,7 @@
 
 ## 安装与启动
 
-1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.2.0-win.zip`，并解压整个压缩包。
+1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.3.0-win.zip`，并解压整个压缩包。
 2. 双击 `GPT-Girl-Desktop-Pet.exe` 可直接运行。双击 `Install.cmd` 可安装到当前 Windows 用户目录，并创建 **GPT Girl Desktop Pet** 开始菜单入口。
 3. 桌宠出现后，可以拖到你想放的位置。
 
@@ -20,7 +20,7 @@
 
 在桌宠菜单选**隐藏到托盘**即可在后台继续运行。托盘图标位于 Windows 任务栏右下角时钟旁。如果图标收折起来，点 **↑** 查看隐藏的图标。左键单击托盘图标可显示或隐藏桌宠，右键可显示、隐藏或退出。从开始菜单再次打开桌宠也可恢复已运行的实例。
 
-隐藏后，闹钟、待办和邮件仍可提醒。单击 Windows 通知可打开对应提醒或邮件菜单。通知横幅的显示由 Windows 通知设置控制。
+隐藏后，闹钟、待办、邮件和 ChatGPT 定时任务仍可提醒。单击 Windows 通知可打开对应提醒、邮件菜单或任务对话。通知横幅的显示由 Windows 通知设置控制。
 
 ## 鼠标操作
 
@@ -72,6 +72,18 @@
 Gmail 或高能所收件箱出现新未读邮件时，桌宠会单手举起信封挥舞三下，然后保留可点击的小信封。点信封再选择**打开邮件**，会在 Thunderbird 打开对应邮件。扩展在本机传递邮件编号和邮箱来源，邮件正文和登录由 Thunderbird 处理。
 
 [举信示例](docs/media/mail-zh.png) · [邮件链接菜单](docs/media/mail-menu-zh.png)
+
+## ChatGPT 定时任务提醒
+
+任务有新结果时，GPT 娘会单手举起并摇晃对话框。点对话框会在接收推送的浏览器中打开对应的 ChatGPT 对话。推送未附带可识别的对话地址时，会打开任务列表。
+
+1. 运行 `Install.cmd` 后，打开 `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl\Browser`，双击 `Enable-ChatGPT-Tasks.cmd` 注册本机桥接。直接运行解压包中的桌宠时，使用解压包内的 `browser` 文件夹。
+2. 在用于登录 ChatGPT 的 Edge 或 Chrome 浏览器配置文件中打开 `edge://extensions` 或 `chrome://extensions`。开启**开发人员模式**，选择**加载解压缩的扩展**，选中同一文件夹内的 `chatgpt-tasks`。
+3. 登录 ChatGPT 网页。在**设置 → 通知 → 任务**开启推送，允许浏览器发送站点通知。保留一个 ChatGPT 标签页并让桌宠在后台运行。点扩展图标可查看连接状态。[OpenAI 任务通知说明](https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt)
+
+扩展在本机筛选 ChatGPT 网页推送，只向桌宠传递通知编号和打开用的链接。若浏览器休眠了 ChatGPT 标签页，重新打开该页即可恢复监听。
+
+[定时任务提醒动画截图](docs/media/chatgpt-tasks.png)
 
 ## Windows 设备间同步
 

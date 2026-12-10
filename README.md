@@ -10,7 +10,7 @@ The demo uses sample system readings.
 
 ## Install or run
 
-1. Download `GPT-Girl-Desktop-Pet-v1.2.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
+1. Download `GPT-Girl-Desktop-Pet-v1.3.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
 2. Open `GPT-Girl-Desktop-Pet.exe` to run it directly, or double-click `Install.cmd` to install it for your Windows account and add **GPT Girl Desktop Pet** to the Start menu.
 3. Look for the pet near the bottom-right corner. Drag it anywhere on the desktop.
 
@@ -20,7 +20,7 @@ Use Windows 11 or Windows 10 22H2 with [.NET Framework 4.8 or later](https://lea
 
 Use **Hide to tray** in the pet menu to keep it running in the background. Look for **GPT Girl Desktop Pet** in the Windows notification area by the clock. If Windows puts the icon in the overflow, open the **↑** button. Left-click the tray icon to show or hide the pet, or right-click it to show, hide, or quit. Opening the app again from Start brings the running pet back.
 
-Alarms, tasks, and mail continue working while the pet is hidden. Click a Windows notification to bring up the relevant reminder or mail menu. Windows notification settings control whether a banner appears.
+Alarms, local tasks, mail, and ChatGPT scheduled-task alerts continue working while the pet is hidden. Click a Windows notification to open the relevant reminder, mail menu, or task conversation. Windows notification settings control whether a banner appears.
 
 ## Controls
 
@@ -72,6 +72,18 @@ Add a countdown by entering its duration. You can repeat it, pause or resume it,
 The pet waves an envelope for new unread inbox mail from Gmail and IHEP, then keeps a clickable envelope by its side until you open the mail. Click the envelope, then **Open message** to open that email in Thunderbird. The add-on passes message IDs and account labels to the pet over a local connection. Thunderbird handles message content and login.
 
 [Envelope animation pose](docs/media/mail-zh.png) · [Mail reminder menu](docs/media/mail-menu-zh.png)
+
+## ChatGPT scheduled-task alerts
+
+When a ChatGPT task has a new result, the pet raises and waves a speech bubble. Click the bubble to open the corresponding conversation in the browser that received the push. When the push provides no recognized conversation link, the pet opens the task list.
+
+1. After running `Install.cmd`, open `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl\Browser` and run `Enable-ChatGPT-Tasks.cmd` to register the local bridge. If you run the pet directly from the extracted ZIP, use its `browser` folder.
+2. In the Edge or Chrome browser profile where you use ChatGPT, open `edge://extensions` or `chrome://extensions`. Turn on **Developer mode**, select **Load unpacked**, and choose the `chatgpt-tasks` subfolder.
+3. Sign in to ChatGPT on the web, enable task push alerts under **Settings → Notifications → Tasks**, and allow site notifications in the browser. Keep a ChatGPT tab open and leave the pet running. Use the extension icon to check its connection. [OpenAI task notification instructions](https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt)
+
+The extension filters ChatGPT web pushes locally. It sends only a notification ID and a link to the pet. If the browser puts the ChatGPT tab to sleep, reopen it to resume listening.
+
+[Task alert animation screenshot](docs/media/chatgpt-tasks.png)
 
 ## Sync across Windows devices
 
