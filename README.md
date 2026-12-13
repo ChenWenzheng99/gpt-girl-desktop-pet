@@ -21,7 +21,7 @@ Use Windows 11 or Windows 10 22H2 with [.NET Framework 4.8 or later](https://lea
 1. Open **Pet settings → Software updates → Check for updates**.
 2. If a newer release is available, select **Update now**. The pet downloads the Windows release, verifies its SHA-256 checksum, replaces the program files, and restarts. Your settings, shortcuts, and reminders carry over.
 
-In-app updates are available starting with v1.5.1. To upgrade an installation from v1.5.0 or earlier, run `Install.cmd` from the extracted v1.5.1 Windows ZIP once. For a portable copy, run the v1.5.1 executable from the extracted ZIP.
+In-app updates are available starting with v1.5.2. To upgrade an installation from v1.5.1 or earlier, run `Install.cmd` from the extracted v1.5.2 Windows ZIP once. For a portable copy, run the v1.5.2 executable from the extracted ZIP.
 
 ## System tray
 

@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -11,7 +12,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyVersion("1.5.2.0")]
 
 internal sealed class PetUpdate
 {
@@ -53,7 +54,9 @@ internal sealed class PetUpdate
         return Task.Run(() =>
         {
             Version version;
-            using (var response = (HttpWebResponse)Request(new Uri(ReleasesUrl + "latest"), "text/html").GetResponse())
+            // A cache can retain the previous release redirect even when a client requests revalidation.
+            var latestUrl = new Uri(ReleasesUrl + "latest?check=" + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture));
+            using (var response = (HttpWebResponse)Request(latestUrl, "text/html").GetResponse())
             {
                 if ((int)response.StatusCode < 300 || (int)response.StatusCode >= 400)
                     throw new InvalidDataException(UiText.T("GitHub 返回了无法识别的正式版本。"));
