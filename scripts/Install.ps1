@@ -108,7 +108,7 @@ public static class GptGirlInstallerWindows
 
 function Get-PetProcesses {
     Get-Process -Name 'GPT-Girl-Desktop-Pet' -ErrorAction SilentlyContinue |
-        Where-Object { $_.SessionId -eq $installerSession -and $_.Path -eq $destination }
+        Where-Object { $_.SessionId -eq $installerSession -and $_.Path -and [IO.Path]::GetFullPath($_.Path) -eq $destination }
 }
 
 function Get-InstalledPet {
@@ -254,7 +254,7 @@ try {
 
     if (!$NoLaunch -and !(Get-InstalledPet)) {
         $anotherCopy = Get-Process -Name 'GPT-Girl-Desktop-Pet' -ErrorAction SilentlyContinue |
-            Where-Object { $_.SessionId -eq $installerSession -and $_.Path -ne $destination -and
+            Where-Object { $_.SessionId -eq $installerSession -and $_.Path -and [IO.Path]::GetFullPath($_.Path) -ne $destination -and
                 [GptGirlInstallerWindows]::FindPetWindow($_.Id, $false) -ne [IntPtr]::Zero } |
             Select-Object -First 1
         if ($anotherCopy -and $InAppUpdate) {

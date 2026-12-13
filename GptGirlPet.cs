@@ -28,6 +28,9 @@ internal static class GptGirlPet
             return PetMailConnection.RunNativeHost();
         if (PetMailConnection.IsTaskHostLaunch(arguments))
             return PetMailConnection.RunNativeHost(true);
+        // The standalone compiler does not set the framework target used for TLS defaults.
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
+        AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions", false);
         bool firstInstance;
         using (var restore = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\WindowsChatGptDragonGirl.Restore"))
         using (var instance = new Mutex(true, @"Local\WindowsChatGptDragonGirl", out firstInstance))
