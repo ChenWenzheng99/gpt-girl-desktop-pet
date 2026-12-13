@@ -3,7 +3,8 @@ param(
     [string]$SourceDirectory,
     [string]$InstallDirectory = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ChatGPTDesktopPet\GptGirl'),
     [string]$ShortcutDirectory = [Environment]::GetFolderPath('Programs'),
-    [switch]$NoLaunch
+    [switch]$NoLaunch,
+    [switch]$InAppUpdate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -172,7 +173,11 @@ function Set-InstalledFile($file) {
 }
 
 $installerSession = (Get-Process -Id $PID).SessionId
-$null = New-Item -ItemType Directory -Force -Path $InstallDirectory, $ShortcutDirectory
+if ($InAppUpdate -and !(Test-Path -LiteralPath $destination -PathType Leaf)) {
+    throw 'The running desktop pet was not found at the update destination.'
+}
+$null = New-Item -ItemType Directory -Force -Path $InstallDirectory
+if (!$InAppUpdate) { $null = New-Item -ItemType Directory -Force -Path $ShortcutDirectory }
 $lockPath = Join-Path $InstallDirectory '.install.lock'
 try {
     $installLock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
@@ -191,11 +196,19 @@ $keepBackup = $false
 $stoppedOldPet = $false
 $wasHidden = $false
 try {
-    $shortcutPath = Join-Path $ShortcutDirectory 'GPT Girl Desktop Pet.lnk'
-    $shell = New-Object -ComObject WScript.Shell
-    $shortcut = $shell.CreateShortcut($shortcutPath)
-    if ($shortcut.TargetPath -and $shortcut.TargetPath -ne $destination) {
-        throw 'The Start menu shortcut is already assigned to another program.'
+    if ($InAppUpdate) {
+        $installedVersion = [Reflection.AssemblyName]::GetAssemblyName($destination).Version
+        $incomingVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $SourceDirectory $name)).Version
+        if ($incomingVersion -le $installedVersion) {
+            throw 'The downloaded version is no longer newer than the installed version.'
+        }
+    } else {
+        $shortcutPath = Join-Path $ShortcutDirectory 'GPT Girl Desktop Pet.lnk'
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        if ($shortcut.TargetPath -and $shortcut.TargetPath -ne $destination) {
+            throw 'The Start menu shortcut is already assigned to another program.'
+        }
     }
 
     $null = New-Item -ItemType Directory -Path $stage
@@ -244,6 +257,9 @@ try {
             Where-Object { $_.SessionId -eq $installerSession -and $_.Path -ne $destination -and
                 [GptGirlInstallerWindows]::FindPetWindow($_.Id, $false) -ne [IntPtr]::Zero } |
             Select-Object -First 1
+        if ($anotherCopy -and $InAppUpdate) {
+            throw 'Another copy of the desktop pet opened during the update.'
+        }
         if ($anotherCopy) {
             Write-Warning 'Another copy of the pet is open. Start the newly installed copy from the Start menu after closing it.'
         } else {
@@ -252,10 +268,12 @@ try {
         }
     }
 
-    $shortcut.TargetPath = $destination
-    $shortcut.WorkingDirectory = $InstallDirectory
-    $shortcut.IconLocation = "$destination,0"
-    $shortcut.Save()
+    if (!$InAppUpdate) {
+        $shortcut.TargetPath = $destination
+        $shortcut.WorkingDirectory = $InstallDirectory
+        $shortcut.IconLocation = "$destination,0"
+        $shortcut.Save()
+    }
 
     if ($wasInstalled -and $changed.Count -eq 0) {
         Write-Output "GPT Girl Desktop Pet is already installed with these files at $InstallDirectory"

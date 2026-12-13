@@ -19,6 +19,8 @@ internal sealed class PetSettingsWindow : PetDialog
     private readonly Slider sizeSlider;
     private readonly Slider transparencySlider;
 
+    internal PreparedPetUpdate PreparedUpdate { get; private set; }
+
     internal PetSettingsWindow(PetSettings settings, Action<PetSettings> preview, Action<PetSettings> save)
         : this(settings, preview, save, null)
     {
@@ -36,6 +38,15 @@ internal sealed class PetSettingsWindow : PetDialog
         var root = new DockPanel { Margin = new Thickness(22, 19, 22, 18) };
         Content = root;
         var header = new DockPanel();
+        AddDocked(header, ActionButton("软件更新", () =>
+        {
+            var update = new PetUpdateWindow(owner => SaveDraft(save, owner)) { Owner = this };
+            if (update.ShowDialog() == true)
+            {
+                PreparedUpdate = update.PreparedUpdate;
+                DialogResult = true;
+            }
+        }), Dock.Right);
         if (menuEntries != null)
             AddDocked(header, ActionButton("菜单风格", () =>
             {
@@ -53,17 +64,8 @@ internal sealed class PetSettingsWindow : PetDialog
         AddDocked(root, header, Dock.Top);
         AddDocked(root, Footer("保存", () =>
         {
-            draft.Shortcuts.Clear();
-            draft.Shortcuts.AddRange(shortcuts);
-            try
-            {
-                save(draft);
+            if (SaveDraft(save, this))
                 DialogResult = true;
-            }
-            catch (Exception error)
-            {
-                MessageBox.Show(this, UiText.T("保存设置失败。\n") + error.Message, Title, MessageBoxButton.OK, MessageBoxImage.Error);
-            }
         }), Dock.Bottom);
 
         var body = new DockPanel { Margin = new Thickness(0, 15, 0, 8) };
@@ -145,6 +147,22 @@ internal sealed class PetSettingsWindow : PetDialog
         };
         listArea.Children.Add(empty);
         body.Children.Add(listArea);
+    }
+
+    private bool SaveDraft(Action<PetSettings> save, Window owner)
+    {
+        draft.Shortcuts.Clear();
+        draft.Shortcuts.AddRange(shortcuts);
+        try
+        {
+            save(draft);
+            return true;
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show(owner, UiText.T("保存设置失败。\n") + error.Message, Title, MessageBoxButton.OK, MessageBoxImage.Error);
+            return false;
+        }
     }
 
     private DockPanel CreateClickExpressionRow()

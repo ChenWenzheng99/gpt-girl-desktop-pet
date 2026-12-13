@@ -500,6 +500,7 @@ internal sealed partial class PetWindow : Window
         NativeRectangle rectangle;
         NativeRectangle? anchor = GetWindowRect(handle, out rectangle) ? (NativeRectangle?)rectangle : null;
         settingsOpen = true;
+        PreparedPetUpdate update = null;
         try
         {
             var window = new PetSettingsWindow(settings, draft => ApplyAppearance(draft, anchor), draft =>
@@ -511,11 +512,24 @@ internal sealed partial class PetWindow : Window
                 PopulateCustomMenu(menuStyle);
             }, shortcuts => MenuEntries(shortcuts)) { Owner = this };
             window.ShowDialog();
+            update = window.PreparedUpdate;
         }
         finally
         {
             settingsOpen = false;
             ApplyAppearance(settings, anchor);
+        }
+        if (update != null)
+        {
+            using (update)
+            {
+                try { update.Start(); }
+                catch (Exception error)
+                {
+                    MessageBox.Show(this, UiText.T("无法启动更新程序。") + Environment.NewLine + error.Message,
+                        Title, MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
         }
     }
 

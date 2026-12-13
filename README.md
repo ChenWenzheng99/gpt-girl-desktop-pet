@@ -10,11 +10,18 @@ The demo uses sample system readings.
 
 ## Install or run
 
-1. Download `GPT-Girl-Desktop-Pet-v1.4.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
+1. Download `GPT-Girl-Desktop-Pet-vX.Y.Z-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
 2. Open `GPT-Girl-Desktop-Pet.exe` to run it directly, or double-click `Install.cmd` to install it for your Windows account and add **GPT Girl Desktop Pet** to the Start menu.
 3. Look for the pet near the bottom-right corner. Drag it anywhere on the desktop.
 
-Use Windows 11 or Windows 10 22H2 with [.NET Framework 4.8 or later](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server). To update an installed copy, extract the newer release and run `Install.cmd` again. The installer closes and relaunches the running pet as needed. Settings and reminders are stored in `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl`.
+Use Windows 11 or Windows 10 22H2 with [.NET Framework 4.8 or later](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server). Settings and reminders are stored in `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl`.
+
+## In-app updates
+
+1. Open **Pet settings → Software updates → Check for updates**.
+2. If a newer release is available, select **Update now**. The pet downloads the Windows release, verifies its SHA-256 checksum, replaces the program files, and restarts. Your settings, shortcuts, and reminders carry over.
+
+In-app updates are available starting with v1.5.0. To upgrade an installation from v1.4.0 or earlier, run `Install.cmd` from the extracted v1.5.0 Windows ZIP once. For a portable copy, run the v1.5.0 executable from the extracted ZIP.
 
 ## System tray
 

@@ -10,11 +10,18 @@
 
 ## 安装与启动
 
-1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.4.0-win.zip`，并解压整个压缩包。
+1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-vX.Y.Z-win.zip`，并解压整个压缩包。
 2. 双击 `GPT-Girl-Desktop-Pet.exe` 可直接运行。双击 `Install.cmd` 可安装到当前 Windows 用户目录，并创建 **GPT Girl Desktop Pet** 开始菜单入口。
 3. 桌宠出现后，可以拖到你想放的位置。
 
-需要 Windows 11 或 Windows 10 22H2，以及 [.NET Framework 4.8 或更高版本](https://learn.microsoft.com/zh-cn/dotnet/framework/install/on-windows-and-server)。升级时解压新版并运行 `Install.cmd`。安装程序会在需要时关闭并重启正在运行的桌宠。设置和提醒保存在 `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl`。
+需要 Windows 11 或 Windows 10 22H2，以及 [.NET Framework 4.8 或更高版本](https://learn.microsoft.com/zh-cn/dotnet/framework/install/on-windows-and-server)。设置和提醒保存在 `%LOCALAPPDATA%\ChatGPTDesktopPet\GptGirl`。
+
+## 在软件内更新
+
+1. 打开 **桌宠设置 → 软件更新 → 检查更新**。
+2. 发现新版本时，点击 **一键更新**。桌宠会下载 Windows 发布包，核对 SHA-256 校验值，替换程序文件并自行重启。原有设置、快捷项和提醒都会保留。
+
+软件内更新从 v1.5.0 开始支持。如果电脑上安装的是 v1.4.0 或更早版本，请先解压 v1.5.0 的 Windows 安装包并运行一次 `Install.cmd`。便携版可直接运行 v1.5.0 解压包里的程序。
 
 ## 托盘与后台运行
 
