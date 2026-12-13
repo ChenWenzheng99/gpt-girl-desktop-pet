@@ -48,6 +48,7 @@ internal sealed partial class PetWindow
             return;
 
         if (!IsVisible) RestoreFromTray();
+        else RevealEdgeForAction();
         menu.IsOpen = false;
         quickPromptOpen = true;
         if (text) FinishQuickPrompt(true);

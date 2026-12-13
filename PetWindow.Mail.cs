@@ -269,6 +269,12 @@ internal sealed partial class PetWindow
             return;
         }
 
+        if (EdgeDockActive)
+        {
+            if (requestedMail == 0 && taskOpening == null) mailTimer.Stop();
+            return;
+        }
+
         if (BoardVisible || dragging || menu.IsOpen || settingsOpen || quickPromptOpen)
         {
             if (MailPoseActive || mailEnvelope.Visibility == Visibility.Visible)
@@ -354,7 +360,7 @@ internal sealed partial class PetWindow
             ClearMailPose(true);
             return;
         }
-        if (mailFrames == null) mailFrames = MakeMailFrames();
+        if (mailFrames == null) mailFrames = MakeSingleArmFrames();
         SetRaisedNoticeArtwork(taskPose != null);
         double position = Ease(progress) * (mailFrames.Length - 1);
         if (wave > 0)
@@ -420,10 +426,15 @@ internal sealed partial class PetWindow
         Pose(mailWaveFrame);
     }
 
-    private BitmapSource[] MakeMailFrames()
+    private BitmapSource[] MakeSingleArmFrames(bool right = false)
     {
         // The existing lift sequence supplies the left sleeve and hand. Keep the standing figure on the right.
         var arm = Geometry.Parse("M 0,0 L 117,0 L 116,105 L 100,160 L 105,219 L 116,258 L 147,279 L 153,321 L 133,356 L 127,386 L 0,386 Z");
+        if (right)
+        {
+            arm = arm.CloneCurrentValue();
+            arm.Transform = new MatrixTransform(-1, 0, 0, 1, standing.PixelWidth, 0);
+        }
         var frame = new Rect(0, 0, standing.PixelWidth, standing.PixelHeight);
         var outsideArm = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(frame), arm);
         var result = new BitmapSource[mailGrip.Length];

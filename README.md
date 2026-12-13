@@ -10,7 +10,7 @@ The demo uses sample system readings.
 
 ## Install or run
 
-1. Download `GPT-Girl-Desktop-Pet-v1.3.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
+1. Download `GPT-Girl-Desktop-Pet-v1.4.0-win.zip` from [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) and extract it.
 2. Open `GPT-Girl-Desktop-Pet.exe` to run it directly, or double-click `Install.cmd` to install it for your Windows account and add **GPT Girl Desktop Pet** to the Start menu.
 3. Look for the pet near the bottom-right corner. Drag it anywhere on the desktop.
 
@@ -31,6 +31,7 @@ Alarms, local tasks, mail, and ChatGPT scheduled-task alerts continue working wh
 | Hover over the hair tuft, a wing, the tail, or the legs | Sways the tuft, prepares for takeoff, swishes the tail, or hops. |
 | Hover over either side of the head | Looks toward the pointer and returns to center when you leave. |
 | Drag left or right | Runs in the direction of the drag. |
+| Drag at least half of the pet past a screen edge and release | Tucks away at the top, bottom, left, or right edge. She crouches at the bottom, steps over either side with one hand braced, or hangs from the top with both hands before pulling herself up. Hover over her head to bring her out briefly. She returns to the same spot when you move away or finish using a menu or board. Dragging her lets you choose a new spot. |
 
 ## Set up the pet
 

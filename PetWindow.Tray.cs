@@ -67,6 +67,7 @@ internal sealed partial class PetWindow
         pressed = dragging = false;
         if (petButton.IsMouseCaptured) petButton.ReleaseMouseCapture();
         HideBoard();
+        ExitEdgeDock();
         ClearMailPose(true);
         ClearHover();
         Hide();
@@ -82,13 +83,14 @@ internal sealed partial class PetWindow
             Show();
             StartMailTimer();
         }
+        ExitEdgeDock();
         if (!settingsOpen && !quickPromptOpen) Activate();
         UpdateTrayLabels();
     }
 
     private void NotifyInTray(TrayNotice notice, string title, string detail)
     {
-        if (IsVisible || trayIcon == null) return;
+        if (trayIcon == null || (IsVisible && !EdgeDockActive)) return;
         lastTrayNotice = notice;
         trayIcon.ShowBalloonTip(6000, title, detail.Length > 200 ? detail.Substring(0, 197) + "…" : detail,
             Forms.ToolTipIcon.Info);
@@ -98,7 +100,8 @@ internal sealed partial class PetWindow
     {
         TrayNotice notice = lastTrayNotice;
         lastTrayNotice = TrayNotice.None;
-        RestoreFromTray();
+        if (IsVisible && edgeDockAnchor.HasValue) RevealEdgeForAction();
+        else RestoreFromTray();
         if (notice == TrayNotice.Mail && mailNotices.Count > 0 && !BoardVisible)
             ShowMailbox();
         if (notice == TrayNotice.ChatTask && taskNotices.Count > 0)

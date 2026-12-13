@@ -319,6 +319,7 @@ internal sealed partial class PetWindow : Window
         InitializeQuickPrompts();
         InitializeSync(menuStyle);
         InitializeTray();
+        InitializeEdgeDock();
         petButton.MouseEnter += (_, e) => TrackHover(PartAt(e.GetPosition(spriteViewport)));
         petButton.MouseLeave += (_, __) => TrackHover(Motion.Still);
         petButton.PreviewMouseLeftButtonDown += OnPointerDown;
@@ -348,6 +349,7 @@ internal sealed partial class PetWindow : Window
 
     private void OnPetClick()
     {
+        if (edgeDockAnchor.HasValue) edgePreviewUsed = true;
         if (isReminderBoard)
         {
             DismissReminderBoard();
@@ -522,6 +524,7 @@ internal sealed partial class PetWindow : Window
         UiText.Language = settings.Language;
         Title = UiText.T("GPT 娘桌宠");
         UpdateTrayLabels();
+        UpdateEdgeDockLanguage();
         AutomationProperties.SetName(mailEnvelope, UiText.T("邮件提醒"));
         if (mailPopup.IsOpen) PopulateMailbox();
         menuHeading.Text = UiText.T("GPT 娘");
@@ -535,8 +538,13 @@ internal sealed partial class PetWindow : Window
     private void ApplyAppearance(PetSettings appearance, NativeRectangle? anchor)
     {
         double opacity = appearance.Opacity / 100.0;
-        spriteViewport.Opacity = opacity;
-        shadow.Opacity = opacity;
+        petOpacity = opacity;
+        if (EdgeDockActive && displayedSize != appearance.Size)
+            ExitEdgeDock();
+        if (edgePhase == EdgeDockPhase.Tucked)
+            edgeLayer.Opacity = opacity;
+        else if (!EdgeDockActive)
+            spriteViewport.Opacity = shadow.Opacity = opacity;
         if (mailEnvelope != null)
             mailEnvelope.Opacity = opacity * (MailPoseActive ? Ease(mailProgress / 0.30) : 1);
         if (displayedSize == appearance.Size)
@@ -630,7 +638,7 @@ internal sealed partial class PetWindow : Window
 
     private void TrackHover(Motion part)
     {
-        if (pressed || hoverPart == part)
+        if (EdgeDockActive || pressed || hoverPart == part)
             return;
         hoverDelay.Stop();
         if (!hoverEnabled || menu.IsOpen || settingsOpen || quickPromptOpen || BoardVisible || MailPoseActive || singleClickTimer.IsEnabled || IsMenuMotion(motion))
@@ -751,6 +759,7 @@ internal sealed partial class PetWindow : Window
         if (!SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero,
             (int)(dragOrigin.X + distance.X), (int)(dragOrigin.Y + distance.Y), 0, 0, KeepSizeOrderAndActivation))
             return;
+        if (edgeDockAnchor.HasValue) ForgetEdgeDock();
         int direction = Math.Sign(pointer.X - previousDragPointer.X);
         previousDragPointer = pointer;
         if (direction == 0)
@@ -768,12 +777,13 @@ internal sealed partial class PetWindow : Window
     {
         if (!pressed)
             return;
-        bool click = !dragging && petButton.IsMouseOver;
+        bool wasDragging = dragging;
+        bool click = !wasDragging && petButton.IsMouseOver;
         pressed = dragging = false;
         petButton.ReleaseMouseCapture();
         if (click)
             QueuePointerClick();
-        else if (!BoardVisible && !MailPoseActive)
+        else if ((!wasDragging || !TryDockAfterDrag()) && !BoardVisible && !MailPoseActive)
             StandStill();
         e.Handled = true;
     }

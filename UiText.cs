@@ -147,6 +147,7 @@ internal static class UiText
         { "无法保存提醒状态。", "Could not save reminder status." },
         { "GPT 娘", "GPT Girl" },
         { "GPT 娘功能菜单", "GPT Girl menu" },
+        { "移到脑袋上，叫出桌宠", "Hover over GPT Girl to bring her out" },
         { "打开 ChatGPT", "Open ChatGPT" },
         { "临时聊天", "Temporary Chat" },
         { "登录 ChatGPT", "Sign in to ChatGPT" },

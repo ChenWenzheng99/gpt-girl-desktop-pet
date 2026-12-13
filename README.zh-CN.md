@@ -10,7 +10,7 @@
 
 ## 安装与启动
 
-1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.3.0-win.zip`，并解压整个压缩包。
+1. 在 [Releases](https://github.com/ChenWenzheng99/gpt-girl-desktop-pet/releases/latest) 下载 `GPT-Girl-Desktop-Pet-v1.4.0-win.zip`，并解压整个压缩包。
 2. 双击 `GPT-Girl-Desktop-Pet.exe` 可直接运行。双击 `Install.cmd` 可安装到当前 Windows 用户目录，并创建 **GPT Girl Desktop Pet** 开始菜单入口。
 3. 桌宠出现后，可以拖到你想放的位置。
 
@@ -31,6 +31,7 @@
 | 悬停在呆毛、翅膀、尾巴或腿脚 | 分别触发摆动呆毛、扇翅起飞、甩尾和原地弹跳。 |
 | 悬停在头部两侧 | 看向鼠标所在的一侧，移开后回正。 |
 | 水平拖拽 | 朝拖动方向跑动。 |
+| 拖到角色至少一半越过屏幕边缘后松手 | 可藏到上、下、左、右边缘，只露出朝向屏幕内侧的脑袋和扒边的双手。下边缘蹲下，左右边缘单手撑边跨过去，上边缘双手抓住边缘翻上去。悬停可暂时叫出桌宠。移开鼠标或结束菜单、看板等操作后，她会回到原来的藏身点。拖动桌宠可重新选位置。 |
 
 ## 桌宠设置
 

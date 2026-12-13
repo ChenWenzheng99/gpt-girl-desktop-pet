@@ -108,7 +108,7 @@ internal sealed partial class PetWindow
                     first.Subject + "\n" + first.DueUtc.ToLocalTime().ToString("g", UiText.Culture));
             }
         }
-        if (!IsVisible)
+        if (!IsVisible || EdgeDockActive)
         {
             reminderBusyPopup.IsOpen = false;
             return;
